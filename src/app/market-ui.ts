@@ -28,6 +28,8 @@ let report: MarketReport | undefined;
 let wallet: Wallet | undefined;
 let selected: Ticker = "CSTL";
 let quantity = 10;
+/** Only keeps the input sane; cash is the real limit. */
+const MAX_SHARES = 1e9;
 let range = 0;
 let sort: "name" | "change" | "held" = "name";
 let order = "";
@@ -116,7 +118,7 @@ export function bindMarket(marketHost: MarketHost) {
     ranges?.append(button);
   });
   const setQuantity = (n: number) => {
-    quantity = Math.max(1, Math.min(9999, Math.floor(n) || 1));
+    quantity = Math.max(1, Math.min(MAX_SHARES, Math.floor(n) || 1));
     const input = $<HTMLInputElement>("marketQuantity");
     if (input) input.value = String(quantity);
     paintTrade();
@@ -124,7 +126,7 @@ export function bindMarket(marketHost: MarketHost) {
   const input = $<HTMLInputElement>("marketQuantity");
   if (input) {
     input.oninput = () => {
-      quantity = Math.max(1, Math.min(9999, Math.floor(input.valueAsNumber) || 1));
+      quantity = Math.max(1, Math.min(MAX_SHARES, Math.floor(input.valueAsNumber) || 1));
       paintTrade();
     };
     input.onblur = () => setQuantity(quantity);
@@ -197,11 +199,7 @@ function maxShares() {
   const s = stockOf(selected);
   if (!s || !report || !s.price) return 1;
   if (s.position && s.position.shares < 0) return -s.position.shares;
-  const room = Math.min(
-    report.stockCap - (s.position?.cost ?? 0),
-    report.totalCap - report.exposure,
-    wallet?.balance ?? 0,
-  );
+  const room = wallet?.balance ?? 0;
   const buyable = Math.floor(Math.max(0, room - 1) / (s.price * 1.02));
   return buyable || Math.abs(s.position?.shares ?? 0) || 1;
 }
@@ -239,7 +237,7 @@ export function paint() {
   tone($("marketRealized"), r.records.realized);
   set(
     "marketExposure",
-    `${formatBucks(r.exposure)} of ${formatBucks(r.totalCap)}`,
+    formatBucks(r.exposure),
   );
   const phase = $("marketPhase");
   if (phase) phase.dataset.phase = r.phase;
@@ -254,7 +252,6 @@ export function paint() {
     [
       r.halt ? `Trading halted for ${Math.ceil(r.halt)} s.` : "",
       r.shortBan ? "Short selling is banned." : "",
-      r.totalCap < 30_000 ? "Credit crunch: trading limits are reduced." : "",
     ]
       .filter(Boolean)
       .join(" "),
@@ -370,10 +367,7 @@ function paintTrade() {
     el.disabled = disabled;
   };
   const blocked = s.delisted || r.halt > 0;
-  const opens =
-    cost > (wallet?.balance ?? 0) ||
-    (p?.cost ?? 0) + cost > r.stockCap ||
-    r.exposure + cost > r.totalCap;
+  const opens = cost > (wallet?.balance ?? 0);
   if (p && p.shares < 0) {
     button("marketBuy", `Cover ${quantity}`, blocked || quantity > -p.shares);
     button("marketSell", `Short more · ${formatBucks(cost)}`, blocked || r.shortBan || opens);
@@ -390,7 +384,7 @@ function paintTrade() {
       ? `${p.shares < 0 ? "Short" : "Own"} ${Math.abs(p.shares)} at ₱${formatPrice(p.entry)} · worth ${formatBucks(p.value)} · ${signed(p.profit)}` +
           (p.stop ? ` · stop ₱${formatPrice(p.stop)}` : "") +
           (p.take ? ` · target ₱${formatPrice(p.take)}` : "")
-      : `No position. Limit ${formatBucks(r.stockCap)} per stock; 2% fee each way.`,
+      : "No position. 2% fee each way.",
   );
   for (const id of ["marketSetOrders", "marketClearOrders", "marketPreset"]) {
     const el = $<HTMLButtonElement>(id);

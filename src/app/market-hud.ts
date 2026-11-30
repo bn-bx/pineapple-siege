@@ -9,7 +9,7 @@ import { PHASE_NAMES, clock } from "./market-ui";
 export type TrackerMode = "off" | "compact" | "full";
 const MODES: TrackerMode[] = ["off", "compact", "full"];
 const KEY = "siege-market-ui-v1";
-const LOTS = [500, 1000, 5000];
+const LOTS = [500, 1000, 5000, 25_000, 100_000];
 const touch = () =>
   typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 const narrow = () => touch() || matchMedia("(max-width: 650px)").matches;

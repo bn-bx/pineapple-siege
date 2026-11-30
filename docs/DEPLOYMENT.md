@@ -29,14 +29,14 @@ A failed build leaves the last successful production deployment live. Fix the bu
 
 ## Current release
 
-`stock-exchange-2026-11-30` adds the Pineapple Stock Exchange, played with in-game bucks. Eight stocks react to demolition, kills, ammunition, gold and crates. Players can buy, sell and short; set stops, targets and alerts; collect dividends and stake perks; take market contracts; buy insider tips and risk regulator fines; and bankrupt a rival fund. A Market tab holds the full tracker, and a small tracker (M) with optional quick-trade keys shows in flight. Market stress can cause panics, recessions and depressions that change earnings and ammo, gadget and service prices; the Bailout service ends or shortens them. Four trophies unlock cosmetics. Prices tick while paused but not while the game is closed.
+`stock-exchange-2026-11-30` adds the Pineapple Stock Exchange, played with in-game bucks. Eight stocks react to demolition, kills, ammunition, gold and crates. Players can buy, sell and short; set stops, targets and alerts; collect dividends and stake perks; take market contracts; buy insider tips and risk regulator fines; and bankrupt a rival fund. A Market tab holds the full tracker, and a small tracker (M) with optional quick-trade keys shows in flight. Market stress can cause panics, recessions and depressions that change earnings and ammo, gadget and service prices; the Bailout service ends or shortens them. Four trophies unlock cosmetics. Prices tick while paused but not while the game is closed. Position size is limited only by cash.
 
 **Compatibility.** Wallets gain an optional `market` field; older wallets get defaults. Rolling back discards market positions. World generation, island saves and the wallet version are unchanged.
 
 **Validation.**
-- TypeScript and the production build passed. The full suite ran once: 750 of 752 tests passed, the only failing tests being the two pre-existing island-hash tests in `tests/island-overhaul.test.ts`. `tests/death-input.test.ts` also failed to load because the tracker read `matchMedia` outside a browser; after the fix it, the market and the economy suites passed (65 tests). The full suite was not repeated.
+- TypeScript and the production build passed. The full suite ran once: 750 of 752 tests passed, the only failing tests being the two pre-existing island-hash tests in `tests/island-overhaul.test.ts`. `tests/death-input.test.ts` also failed to load because the tracker read `matchMedia` outside a browser; after the fix it, the market and the economy suites passed (65 tests). The full suite was not repeated. Trading limits were removed after that; the same three suites then passed (67 tests).
 - Headless Chrome covered trading, quick-trade keys, the touch sheet, pause ticking, panic through depression, reload, portal travel and shorting a castle before leveling it, at desktop and phone sizes, at about 60 fps.
-- Balance was simulated over 120 market hours without player actions; it has not been play-tested.
+- Balance was simulated over 120 market hours without player actions; it has not been play-tested, and that simulation used small fixed-size trades.
 
 Previous release: `hundred-crates-2026-11-30` raises the parallel crate limit from 50 to 100. Crate reels now stop beside a legendary on about one in five losing crates instead of all of them, with random filler tiles and stopping points. This is presentation only: odds, prizes, the epic guarantee, wallets and saves are unchanged.
 

@@ -36,8 +36,6 @@ export const STOCKS: Record<Ticker, Stock> = {
 };
 
 export const TRADE_FEE = 0.02;
-export const STOCK_CAP = 10_000;
-export const TOTAL_CAP = 30_000;
 /** A long stake of this much at cost, held this long, grants its perk. */
 export const PERK_STAKE = 5000;
 export const PERK_SECONDS = 60;
@@ -136,8 +134,8 @@ export const TIP_PRICE = 400;
 export const TIP_TRUE = 0.7;
 export const TIP_SECONDS = 120;
 export const HEAT_HALF_LIFE = 600;
-/** Flagged profit that adds one point of regulator heat. */
-export const HEAT_PER_BUCKS = 40;
+/** Regulator heat per 100% flagged return, whatever the size of the trade. */
+export const HEAT_PER_RETURN = 245;
 export const TIP_HEAT = 10;
 
 export const FUND_CAPITAL = 60_000;

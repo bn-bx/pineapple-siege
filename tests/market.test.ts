@@ -8,9 +8,7 @@ import {
   CRASH_COOLDOWN,
   SHOCK,
   STOCKS,
-  STOCK_CAP,
   TICKERS,
-  TOTAL_CAP,
   type Ticker,
 } from "../src/economy/stocks";
 import type { WorldData } from "../src/types";
@@ -126,12 +124,32 @@ it("rejects bad trades without changing anything", () => {
   expect(market.trade("CSTL", "sell", 1)).toBeTypeOf("string");
   expect(log.cash).toBe(500);
   expect(state.positions).toEqual({});
-  const rich = quiet(1e9);
-  expect(rich.market.trade("CSTL", "buy", 84)).toBeTypeOf("string");
-  for (const t of TICKERS) rich.market.trade(t, "buy", Math.floor(9000 / STOCKS[t].base));
-  expect(rich.market.exposure()).toBeLessThanOrEqual(TOTAL_CAP);
-  for (const p of Object.values(rich.state.positions))
-    expect(p.cost).toBeLessThanOrEqual(STOCK_CAP);
+});
+
+it("limits trades only by cash, in any phase, and keeps huge positions", () => {
+  for (const phase of ["normal", "panic", "recession", "depression", "recovery"] as const) {
+    const { market, state, log } = quiet(1e9);
+    state.cycle.phase = phase;
+    expect(market.trade("CSTL", "buy", 4_000_000)).toBeUndefined();
+    expect(market.trade("HOME", "buy", 4_000_000)).toBeUndefined();
+    expect(log.cash).toBeLessThan(2e8);
+    expect(market.trade("DOLE", "buy", 4_000_000)).toContain("Need");
+    expect(normalizeMarket(JSON.parse(JSON.stringify(state))).positions).toEqual(
+      state.positions,
+    );
+  }
+});
+
+it("adds the same regulator heat to the same return at any size", () => {
+  const heat = [80, 80_000].map((shares) => {
+    const { market, state } = quiet(1e9);
+    market.trade("CSTL", "short", shares);
+    market.shock("CSTL", SHOCK.grandCastle);
+    market.closeAll();
+    return state.heat.level;
+  });
+  expect(heat[1]).toBeCloseTo(heat[0], 0);
+  expect(heat[1]).toBeLessThan(100);
 });
 
 it("loses money on average when traded at random", () => {

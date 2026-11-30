@@ -17,7 +17,7 @@ import {
   HALT_SECONDS,
   HEADLINES,
   HEAT_HALF_LIFE,
-  HEAT_PER_BUCKS,
+  HEAT_PER_RETURN,
   IMPACT_CAP,
   IMPACT_HALF_LIFE,
   PANIC_SECONDS,
@@ -28,7 +28,6 @@ import {
   PRICE_FLOOR,
   RECOVERY_SECONDS,
   STOCKS,
-  STOCK_CAP,
   STRESS,
   SWAN_GRACE,
   SWAN_PER_SECOND,
@@ -37,7 +36,6 @@ import {
   TIP_PRICE,
   TIP_SECONDS,
   TIP_TRUE,
-  TOTAL_CAP,
   TRADE_FEE,
   isTicker,
   type Cause,
@@ -193,8 +191,6 @@ export interface MarketView {
   crash?: string;
   halt: number;
   shortBan: boolean;
-  stockCap: number;
-  totalCap: number;
   exposure: number;
   netWorth: number;
   unrealized: number;
@@ -259,10 +255,10 @@ export function normalizeMarket(value: unknown): MarketState {
     const price = num(alert.price, 0, 0, 1e6);
     if (price > 0) stocks[t].alert = { price, above: alert.above === true };
     const p = obj(obj(v.positions)[t]);
-    const shares = Math.trunc(num(p.shares, 0, -1e7, 1e7));
+    const shares = Math.trunc(num(p.shares, 0, -1e12, 1e12));
     const entry = num(p.entry, 0, 0, 1e6);
     if (!shares || !entry) continue;
-    const cost = num(p.cost, 0, 0, 1e7);
+    const cost = num(p.cost, 0, 0, 1e15);
     positions[t] = {
       shares,
       entry,
@@ -305,13 +301,13 @@ export function normalizeMarket(value: unknown): MarketState {
       failing: c.failing === true,
     },
     records: {
-      peak: num(r.peak, 0, 0, 1e12),
-      best: num(r.best, 0, 0, 1e12),
-      realized: num(r.realized, 0, -1e12, 1e12),
+      peak: num(r.peak, 0, 0, 1e15),
+      best: num(r.best, 0, 0, 1e15),
+      realized: num(r.realized, 0, -1e15, 1e15),
       wins: Math.floor(num(r.wins, 0, 0, 1e9)),
       crashes: Math.floor(num(r.crashes, 0, 0, 1e9)),
       survived: Math.floor(num(r.survived, 0, 0, 1e9)),
-      dividends: num(r.dividends, 0, 0, 1e12),
+      dividends: num(r.dividends, 0, 0, 1e15),
     },
     fund: {
       name: Math.floor(num(f.name, 0, 0, 1e6)),
@@ -337,7 +333,7 @@ export function normalizeMarket(value: unknown): MarketState {
         .slice(-50)
         .map((x) => ({
           age: num(x.age, 600, 0, 600),
-          amount: num(x.amount, 0, 0, 1e6),
+          amount: num(x.amount, 0, 0, 1e15),
         })),
     },
     dividend: num(v.dividend, 0, 0, DIVIDEND_SECONDS),
@@ -408,14 +404,6 @@ export class Market {
   }
   get shortBan() {
     return ["recession", "depression"].includes(this.state.cycle.phase);
-  }
-  /** Tighter limits in a downturn: there is little credit to be had. */
-  private capScale() {
-    const c = this.state.cycle;
-    if (c.phase === "panic" || c.phase === "recession") return 0.5;
-    if (c.phase === "depression") return 0.2;
-    if (c.phase === "recovery") return c.depth === 2 ? 0.15 : 0.25;
-    return 1;
   }
   private recovering() {
     const c = this.state.cycle;
@@ -571,11 +559,6 @@ export class Market {
     if (position && position.shares > 0 !== (side === "buy"))
       return `Close your ${position.shares > 0 ? "shares" : "short"} in ${t} first.`;
     const cost = Math.ceil(shares * price * (1 + TRADE_FEE));
-    const scale = this.capScale();
-    if ((position?.cost ?? 0) + cost > STOCK_CAP * scale)
-      return `Limit of ₱${(STOCK_CAP * scale).toLocaleString("en-US")} per stock.`;
-    if (this.exposure() + cost > TOTAL_CAP * scale)
-      return `Limit of ₱${(TOTAL_CAP * scale).toLocaleString("en-US")} in total.`;
     if (this.bank.balance() < cost)
       return `Need ₱${cost.toLocaleString("en-US")}.`;
     const n = side === "buy" ? shares : -shares,
@@ -609,7 +592,8 @@ export class Market {
     const p = this.state.positions[t]!;
     const part = Math.min(1, shares / Math.abs(p.shares));
     const paid = Math.floor(this.value(t) * part);
-    const profit = paid - p.cost * part;
+    const basis = p.cost * part;
+    const profit = paid - basis;
     // How much of the move was the player's own doing.
     const direction = Math.sign(p.shares);
     const move = direction * Math.log(Math.max(1e-6, this.price(t)) / p.entry);
@@ -626,7 +610,7 @@ export class Market {
     if (profit > 0) {
       this.state.heat.level += tipped ? TIP_HEAT : 0;
       const share = move > 0 ? clamp(mine / move, 0, 1) : 0;
-      this.flag(profit * share);
+      this.flag(profit * share, basis);
     }
     return profit;
   }
@@ -716,13 +700,13 @@ export class Market {
 
   // --- Regulator -----------------------------------------------------------
 
-  private flag(amount: number) {
+  private flag(amount: number, basis: number) {
     const h = this.state.heat;
     const before = h.level;
     if (amount >= 1) {
       h.flagged.push({ age: 0, amount });
       h.flagged.splice(0, Math.max(0, h.flagged.length - 50));
-      h.level += amount / HEAT_PER_BUCKS;
+      h.level += (amount / Math.max(1, basis)) * HEAT_PER_RETURN;
     }
     for (const mark of [50, 80])
       if (before < mark && h.level >= mark && h.level < 100)
@@ -1064,8 +1048,7 @@ export class Market {
   }
 
   view(): MarketView {
-    const c = this.state.cycle,
-      scale = this.capScale();
+    const c = this.state.cycle;
     let unrealized = 0;
     const stocks = TICKERS.map((t) => {
       const s = this.state.stocks[t],
@@ -1102,8 +1085,6 @@ export class Market {
       crash: c.cause && CAUSES[c.cause].name,
       halt: c.halt,
       shortBan: this.shortBan,
-      stockCap: STOCK_CAP * scale,
-      totalCap: TOTAL_CAP * scale,
       exposure: this.exposure(),
       netWorth: this.netWorth(),
       unrealized,
