@@ -19,6 +19,7 @@ import {
   STATUE_PAYOUT,
   formatBucks,
 } from "../economy/pricing";
+import type { MarketReport } from "../economy/earnings";
 import type { Wallet } from "../economy/wallet";
 import { renderPremium } from "./monetization-ui";
 import type { GameCommand, Vec3, WeaponId } from "../types";
@@ -122,6 +123,30 @@ export function bindShop(shopHost: ShopHost) {
   }
 }
 
+let marketPrices: Pick<MarketReport, "ammo" | "services"> | undefined;
+/** Ammo and service prices as the market currently sets them. */
+export function setMarketPrices(prices: Pick<MarketReport, "ammo" | "services">) {
+  marketPrices = prices;
+  if (currentWallet) renderMarketPrices(currentWallet);
+}
+function renderMarketPrices(wallet: Wallet) {
+  if (!marketPrices) return;
+  for (const weapon of ["cannon", "gravityBomb", "nuke", "laser"] as const) {
+    const el = document.getElementById(`ammo-${weapon}`),
+      text = ammoLabel(marketPrices.ammo[weapon]);
+    if (el && el.textContent !== text) el.textContent = text;
+  }
+  for (const sv of SERVICES) {
+    const b = document.getElementById(`service-${sv.id}`) as HTMLButtonElement | null;
+    const cost = marketPrices.services[sv.id];
+    if (!b) continue;
+    if (b.dataset.cost !== String(cost)) {
+      b.dataset.cost = String(cost);
+      priceButton(b, cost);
+    }
+    b.disabled = wallet.balance < cost;
+  }
+}
 let currentWallet: Wallet | undefined;
 function itemAction(id: string) {
   const item = ITEMS.find((i) => i.id === id)!;
@@ -152,6 +177,10 @@ function buyService(id: ServiceId) {
 /** Called for every spend; confirms the purchase in the Shop. */
 export function noteSpend(label: string, amount: number) {
   const status = document.getElementById("shopStatus");
+  if (label === "REGULATOR FINE") {
+    if (status) status.textContent = `The regulator fined you ${formatBucks(amount)}.`;
+    return;
+  }
   if (status) status.textContent = `Bought ${label.toLowerCase()} for ${formatBucks(amount)}.`;
 }
 
@@ -193,8 +222,8 @@ export function renderWallet(wallet: Wallet) {
     const owned = wallet.owned.includes(item.id),
       equipped = wallet.equipped[item.slot] === item.id,
       cost = price(item.price);
-    if (!owned && item.crateOnly) {
-      b.textContent = "Crate exclusive";
+    if (!owned && (item.crateOnly || item.earned)) {
+      b.textContent = item.earned ? "Trophy" : "Crate exclusive";
       b.disabled = true;
     } else if (!owned) {
       priceButton(b, cost);
@@ -244,9 +273,14 @@ export function renderWallet(wallet: Wallet) {
   for (const sv of SERVICES) {
     const b = button(`service-${sv.id}`);
     if (!b) continue;
-    priceButton(b, price(sv.price));
-    b.disabled = wallet.balance < price(sv.price);
+    const cost = marketPrices?.services[sv.id] ?? price(sv.price);
+    if (b.dataset.cost !== String(cost)) {
+      b.dataset.cost = String(cost);
+      priceButton(b, cost);
+    }
+    b.disabled = wallet.balance < cost;
   }
+  renderMarketPrices(wallet);
   renderPremium(wallet);
 }
 

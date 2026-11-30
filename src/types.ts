@@ -629,6 +629,27 @@ export type GameCommand =
   | { type: "buyGems"; id: import("./economy/pricing").GemBundleId }
   | { type: "openCrate"; count: number }
   | { type: "exchangeDust" }
+  | {
+      type: "trade";
+      ticker: import("./economy/stocks").Ticker;
+      side: "buy" | "sell" | "short" | "cover";
+      shares: number;
+    }
+  | { type: "closePositions" }
+  | {
+      type: "setOrders";
+      ticker: import("./economy/stocks").Ticker;
+      stop?: number;
+      take?: number;
+    }
+  | {
+      type: "setAlert";
+      ticker: import("./economy/stocks").Ticker;
+      price?: number;
+    }
+  | { type: "buyTip" }
+  /** Debug builds only: force a crash or add market stress. */
+  | { type: "debugMarket"; stress?: number; phase?: "panic" | "skip" }
   | { type: "daily"; day: number }
   | { type: "revive" }
   | { type: "input"; input: InputState }
@@ -666,6 +687,12 @@ export interface ContactSound {
 export type WorkerMessage =
   | { type: "earn"; amount: number; label: string; p?: Vec3 }
   | { type: "wallet"; wallet: Wallet }
+  | { type: "market"; report: import("./economy/earnings").MarketReport }
+  | {
+      type: "marketNotice";
+      text: string;
+      kind: import("./economy/market").NoticeKind;
+    }
   | { type: "crate"; results: import("./economy/earnings").CrateResult[] }
   | { type: "daily"; count: number; bucks: number; gems: number }
   /** Golden pineapple positions and the indices already collected. */

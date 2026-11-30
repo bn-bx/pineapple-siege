@@ -1,6 +1,7 @@
 import type { WorldData } from "../types";
 import { seeded } from "./collectibles";
 import { SITE_LEVELED_PAYOUT, comboMultiplier } from "./pricing";
+import type { Ticker } from "./stocks";
 
 export type ContractKind =
   | "level"
@@ -8,7 +9,9 @@ export type ContractKind =
   | "truckKills"
   | "stone"
   | "gold"
-  | "combo";
+  | "combo"
+  | "push"
+  | "tradeProfit";
 
 export interface Contract {
   kind: ContractKind;
@@ -18,6 +21,9 @@ export interface Contract {
   reward: number;
   /** The site to level, for "level" contracts. */
   site?: number;
+  /** The stock to move and which way, for "push" contracts. */
+  ticker?: Ticker;
+  up?: boolean;
 }
 
 export const ACTIVE_CONTRACTS = 3;
@@ -29,6 +35,11 @@ export interface ContractContext {
   goldRemaining: number;
   /** Kinds already active, to keep the board varied. */
   active: ContractKind[];
+  /** Stocks the player can still move here, and whether trading is open. */
+  market?: {
+    pushable: { ticker: Ticker; up: boolean; percent: number }[];
+    open: boolean;
+  };
 }
 
 export function siteLabel(world: WorldData, index: number) {
@@ -58,6 +69,11 @@ export function generateContract(
   if (!hell) kinds.push("truckKills");
   if (context.standingSites.length) kinds.push("level", "level");
   if (context.goldRemaining >= 2) kinds.push("gold");
+  const market = context.market;
+  if (market && !context.active.some((k) => k === "push" || k === "tradeProfit")) {
+    if (market.pushable.length) kinds.push("push");
+    if (market.open) kinds.push("tradeProfit");
+  }
   const fresh = kinds.filter((k) => !context.active.includes(k));
   const pool = fresh.length ? fresh : kinds;
   const kind = pool[Math.floor(random() * pool.length)];
@@ -106,6 +122,27 @@ export function generateContract(
         reward: goal * 400,
       };
     }
+    case "push": {
+      const { ticker, up, percent } =
+        market!.pushable[Math.floor(random() * market!.pushable.length)];
+      return {
+        kind,
+        ticker,
+        up,
+        text: `Push ${ticker} ${up ? "up" : "down"} ${percent}%`,
+        goal: percent,
+        progress: 0,
+        reward: Math.min(1500, Math.max(800, percent * 120)),
+      };
+    }
+    case "tradeProfit":
+      return {
+        kind,
+        text: "Make ₱1,000 closing trades",
+        goal: 1000,
+        progress: 0,
+        reward: 750,
+      };
     case "combo": {
       // Chain lengths 4, 5 and 6 reach the ×3, ×4 and ×5 multipliers.
       const goal = int(4, 6);

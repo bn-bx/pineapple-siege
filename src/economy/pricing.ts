@@ -98,6 +98,7 @@ export const SERVICES = [
   { id: "shield", name: "Shield", effect: "20 seconds of protection", price: 800 },
   { id: "travel", name: "Fast Travel", effect: "Fly to the map waypoint", price: 600 },
   { id: "wave", name: "Monster Wave", effect: "Bring back up to 10 defeated monsters", price: 1000 },
+  { id: "bailout", name: "Bailout", effect: "Rescue the stock market from a crash", price: 5000 },
 ] as const;
 export type ServiceId = (typeof SERVICES)[number]["id"];
 export const SHIELD_SERVICE_SECONDS = 20;
@@ -126,6 +127,8 @@ export interface ShopItem {
   effect: string;
   /** Only obtainable from Pineapple Crates. */
   crateOnly?: boolean;
+  /** Only obtainable as a stock market trophy. */
+  earned?: boolean;
   /** Gadgets only: cost per use and seconds between uses. */
   use?: number;
   cooldown?: number;
@@ -166,6 +169,10 @@ export const ITEMS: readonly ShopItem[] = [
   { id: "perk-magnet", slot: "perk", name: "Golden Magnet", price: 25000, effect: "Collect golden pineapples from 150 m" },
   { id: "jet-diamond", slot: "jetPaint", name: "Diamond Pineapple", price: 0, crateOnly: true, effect: "LEGENDARY · Crate exclusive" },
   { id: "cloud-rainbow", slot: "cloud", name: "Rainbow Cloud", price: 0, crateOnly: true, effect: "LEGENDARY · Crate exclusive" },
+  { id: "jet-bull", slot: "jetPaint", name: "Golden Bull", price: 0, earned: true, effect: "TROPHY · ₱50,000 total trading profit" },
+  { id: "truck-bear", slot: "truckPaint", name: "Bear Market", price: 0, earned: true, effect: "TROPHY · Cause three market crashes" },
+  { id: "trail-ticker", slot: "trail", name: "Ticker Tape", price: 0, earned: true, effect: "TROPHY · Make 25 profitable trades" },
+  { id: "hud-wallstreet", slot: "hud", name: "Wall Street", price: 0, earned: true, effect: "TROPHY · Survive a depression holding a position" },
 ];
 export const itemById = (id: unknown) => ITEMS.find((i) => i.id === id);
 /** Slots where only one item can be equipped (perks are always on). */

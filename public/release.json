@@ -1,5 +1,5 @@
 {
-  "release": "hundred-crates-2026-11-30",
+  "release": "stock-exchange-2026-11-30",
   "worldVersion": 14,
   "saveCompatibilityVersion": 10,
   "preferenceRevision": 5,
@@ -113,7 +113,11 @@
     "christmas-look-setting",
     "parallel-pineapple-crates",
     "fifty-crates-varied-spin-times",
-    "hundred-crates-and-occasional-near-misses"
+    "hundred-crates-and-occasional-near-misses",
+    "pineapple-stock-exchange-trading-and-shorting",
+    "market-tracker-tab-and-in-flight-tracker",
+    "market-crashes-recessions-and-bankruptcies",
+    "market-contracts-dividends-orders-tips-rival-fund-and-trophies"
   ],
   "generatorVersion": 8,
   "mapSizeMeters": 9216

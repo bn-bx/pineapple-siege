@@ -79,6 +79,15 @@
           >
             <span class="tab-index" aria-hidden="true">04</span>Shop
           </button>
+          <button
+            id="openMarket"
+            role="tab"
+            aria-controls="menuMarket"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            <span class="tab-index" aria-hidden="true">05</span>Market
+          </button>
         </nav>
         <footer class="menu-footer">
           <p id="status" role="status">Loading world…</p>
@@ -265,6 +274,20 @@
                       <option value="sleigh">On, with Santa's sleigh</option>
                       <option value="off">Off</option>
                     </select></label
+                  ><label
+                    >Market tracker<select id="trackerMode">
+                      <option value="off">Off</option>
+                      <option value="compact">Compact</option>
+                      <option value="full">Full</option>
+                    </select></label
+                  ><label class="check"
+                    >Trade in flight<input id="quickTrade" type="checkbox" /></label
+                  ><label
+                    >In-flight trade size<select id="quickLot">
+                      <option value="500">₱500</option>
+                      <option value="1000">₱1,000</option>
+                      <option value="5000">₱5,000</option>
+                    </select></label
                   ><button id="reset" class="danger">Reset world</button>
                 </div>
               </section>
@@ -291,6 +314,9 @@
               ><span><kbd>V</kbd> Drive / fly</span
               ><span><kbd>F</kbd> Pour concrete</span
               ><span><kbd>G</kbd> Use gadget</span>
+              <span><kbd>M</kbd> Market tracker</span>
+              <span><kbd>[</kbd> <kbd>]</kbd> Pick a stock</span>
+              <span><kbd>=</kbd> <kbd>-</kbd> <kbd>0</kbd> Buy · sell/short · close</span>
               <span class="touch-help"
                 >Touch: left pad steers · hold Fire, Boost, or throttle +/− · tap a
                 weapon to select it</span
@@ -399,6 +425,104 @@
             </div>
           </section>
           <section
+            id="menuMarket"
+            class="menu-view market-view"
+            hidden
+            role="tabpanel"
+            aria-labelledby="openMarket"
+          >
+            <button class="menu-back" id="backFromMarket">← Back to menu</button>
+            <h2 id="marketTitle" tabindex="-1">Pineapple Stock Exchange</h2>
+            <p class="market-phase">
+              <strong id="marketPhase" data-phase="normal">Normal</strong>
+              <span id="marketRules"></span>
+            </p>
+            <p id="marketStatus" class="shop-status" role="status"></p>
+            <div class="market-stats">
+              <div><span>PNX index</span><strong id="marketIndex">1,000</strong><em id="marketIndexChange"></em></div>
+              <div><span>Net worth</span><strong id="marketWorth">₱0</strong><canvas id="marketWorthChart" aria-hidden="true"></canvas></div>
+              <div><span>Cash</span><strong id="marketCash">₱0</strong></div>
+              <div><span>Open profit</span><strong id="marketUnrealized">₱0</strong></div>
+              <div><span>Closed profit</span><strong id="marketRealized">₱0</strong></div>
+              <div><span>Invested</span><strong id="marketExposure">₱0</strong></div>
+            </div>
+            <div class="market-meters">
+              <div><span>Fear Index <b id="marketFearValue">0</b></span><i id="marketFear" class="market-meter" role="meter" aria-label="Fear Index" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></i></div>
+              <div><span>Regulator heat <b id="marketHeatValue">0</b></span><i id="marketHeat" class="market-meter" role="meter" aria-label="Regulator heat" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></i></div>
+            </div>
+            <div class="market-toolbar" id="marketRanges" role="group" aria-label="Chart range"></div>
+            <canvas id="marketIndexChart" class="market-chart" role="img" aria-label="PNX index chart"></canvas>
+            <div class="market-columns">
+              <section>
+                <div class="market-toolbar" role="group" aria-label="Sort stocks">
+                  <button id="marketSort-name" type="button">Name</button>
+                  <button id="marketSort-change" type="button">Change</button>
+                  <button id="marketSort-held" type="button">Holdings</button>
+                </div>
+                <p class="market-legend">Change over 1 minute, then this session</p>
+                <div id="marketRows" class="market-rows"></div>
+                <button id="marketCloseAll" type="button" class="secondary">Close all positions</button>
+                <h3>News</h3>
+                <ul id="marketNews" class="market-news"></ul>
+              </section>
+              <section class="market-detail">
+                <h3 id="marketDetailName">CSTL</h3>
+                <p class="market-big" id="marketDetailPrice"></p>
+                <p class="help-note" id="marketDetailRange"></p>
+                <canvas id="marketDetailChart" class="market-chart" role="img" aria-label="Selected stock chart"></canvas>
+                <p id="marketPosition" class="market-position"></p>
+                <div class="market-trade">
+                  <button id="marketLess" type="button" class="secondary" aria-label="Fewer shares">−</button>
+                  <input id="marketQuantity" type="number" min="1" max="9999" step="1" value="10" aria-label="Shares" />
+                  <button id="marketMore" type="button" class="secondary" aria-label="More shares">+</button>
+                  <button id="marketMax" type="button" class="secondary">Max</button>
+                </div>
+                <div class="market-trade wide">
+                  <button id="marketBuy" type="button">Buy</button>
+                  <button id="marketSell" type="button" class="secondary">Short</button>
+                </div>
+                <div class="market-orders">
+                  <label>Stop-loss ₱<input id="marketStop" type="number" min="0" step="0.01" /></label>
+                  <label>Target ₱<input id="marketTake" type="number" min="0" step="0.01" /></label>
+                  <button id="marketPreset" type="button" class="secondary">−10% / +20%</button>
+                  <button id="marketSetOrders" type="button" class="secondary">Set orders</button>
+                  <button id="marketClearOrders" type="button" class="secondary">Clear</button>
+                  <label>Alert at ₱<input id="marketAlert" type="number" min="0" step="0.01" /></label>
+                  <button id="marketSetAlert" type="button" class="secondary">Set alert</button>
+                </div>
+                <p class="help-note">
+                  Orders close the whole position at the next price, so a fast
+                  fall can fill below your stop. They wait out trading halts.
+                </p>
+                <dl class="market-facts">
+                  <dt>▲ Rises on</dt><dd id="marketDetailUp"></dd>
+                  <dt>▼ Falls on</dt><dd id="marketDetailDown"></dd>
+                  <dt>★ Perk</dt><dd id="marketDetailPerk"></dd>
+                </dl>
+              </section>
+            </div>
+            <div class="market-columns">
+              <section>
+                <h3>Insider tips</h3>
+                <p id="marketTipText" class="help-note"></p>
+                <button id="marketTip" type="button" class="secondary">Buy insider tip</button>
+                <h3>Rival fund</h3>
+                <p id="marketFund" class="help-note"></p>
+              </section>
+              <section>
+                <h3>Records and trophies</h3>
+                <p id="marketRecords" class="help-note"></p>
+                <ul id="marketTrophies" class="market-trophies"></ul>
+                <p class="help-note">
+                  All money is in-game. Shorting pays when a price falls; you
+                  can lose at most what you put in. In flight,
+                  <kbd>M</kbd> changes the tracker and <kbd>[</kbd>
+                  <kbd>]</kbd> <kbd>=</kbd> <kbd>-</kbd> <kbd>0</kbd> trade.
+                </p>
+              </section>
+            </div>
+          </section>
+          <section
             id="menuMap"
             class="menu-view map-view"
             hidden
@@ -498,6 +622,27 @@
         <small id="walletGadget" class="shop-gadget"></small>
         <ol id="walletContracts" class="wallet-contracts"></ol>
       </aside>
+      <aside id="marketTracker" class="market-tracker" aria-label="Stock market" hidden>
+        <div class="tracker-head">
+          <span>PNX</span><strong id="trackerIndex">1,000</strong
+          ><em id="trackerChange"></em><b id="trackerProfit"></b>
+        </div>
+        <canvas id="trackerSpark" aria-hidden="true"></canvas>
+        <small id="trackerNote"></small>
+        <ul id="trackerRows"></ul>
+        <small id="trackerKeys"></small>
+        <div id="trackerSheet" class="tracker-sheet" hidden>
+          <button id="sheetPrev" type="button" aria-label="Previous stock">◀</button>
+          <span id="sheetStock"></span>
+          <button id="sheetNext" type="button" aria-label="Next stock">▶</button>
+          <button id="sheetBuy" type="button">Buy</button>
+          <button id="sheetSell" type="button">Short</button>
+          <button id="sheetClose" type="button">Close</button>
+        </div>
+      </aside>
+      <div id="marketBanner" class="market-banner" role="status" hidden>
+        <strong></strong><span></span>
+      </div>
       <div id="earnFeed" class="earn-feed" aria-live="polite"></div>
       <aside
         id="populationPanel"

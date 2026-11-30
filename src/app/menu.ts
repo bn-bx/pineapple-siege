@@ -4,7 +4,10 @@ import type { IslandBaseline } from "../world/generator.mjs";
 import { drawIslandPreview } from "../world/preview";
 
 /** Menu state and its reference map never alter gameplay or saved preferences. */
-export function bindMenu(plane: () => PlaneState | undefined) {
+export function bindMenu(
+  plane: () => PlaneState | undefined,
+  onMarket?: () => void,
+) {
   const element = (id: string) => document.getElementById(id)!;
   const overlay = element("overlay");
   const entries = [
@@ -12,6 +15,7 @@ export function bindMenu(plane: () => PlaneState | undefined) {
     { name: "map", tab: "openMap", panel: "menuMap" },
     { name: "controls", tab: "openControls", panel: "menuControls" },
     { name: "shop", tab: "openShop", panel: "menuShop" },
+    { name: "market", tab: "openMarket", panel: "menuMarket" },
   ] as const;
   type View = (typeof entries)[number]["name"];
   let current: View = "home";
@@ -93,6 +97,7 @@ export function bindMenu(plane: () => PlaneState | undefined) {
     overlay.dataset.view = next;
     overlay.scrollTop = 0;
     if (next === "map") renderMap();
+    if (next === "market") onMarket?.();
     if (focus)
       element(entries.find((entry) => entry.name === next)!.tab).focus();
   }
@@ -117,6 +122,7 @@ export function bindMenu(plane: () => PlaneState | undefined) {
   }
   element("backFromControls").onclick = () => show("home");
   element("backFromShop").onclick = () => show("home");
+  element("backFromMarket").onclick = () => show("home");
   window.addEventListener(
     "keydown",
     (event) => {

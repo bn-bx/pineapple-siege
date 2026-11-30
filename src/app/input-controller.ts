@@ -1,3 +1,4 @@
+import { trackerKey } from "./market-hud";
 import { GameAudio } from "../audio";
 import { clamp, TRUCK } from "../config";
 import { pointerSteering } from "../input";
@@ -10,6 +11,19 @@ import type {
   SimulationSnapshot,
   Vec3,
 } from "../types";
+/** Tracker keys act once per press. */
+const TRACKER_KEYS = [
+  "KeyM",
+  "BracketLeft",
+  "BracketRight",
+  "Equal",
+  "Minus",
+  "Digit0",
+  "NumpadAdd",
+  "NumpadSubtract",
+  "Numpad0",
+];
+
 export interface InputControllerContext {
   snapshot?: SimulationSnapshot;
   touch: {
@@ -355,6 +369,16 @@ export function bind(ctx: InputControllerContext): void {
       return;
     }
     if (!ctx.session.active) return;
+    if (
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      !(e.repeat && TRACKER_KEYS.includes(e.code)) &&
+      trackerKey(e.code)
+    ) {
+      e.preventDefault();
+      return;
+    }
     if (e.code === "KeyC") {
       e.preventDefault();
       ctx.cinematic();

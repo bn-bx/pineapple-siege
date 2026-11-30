@@ -250,13 +250,16 @@ export class Simulation {
           ? alive
           : id === "travel"
             ? alive && !!travel
-            : this.monsters.revivable() > 0;
+            : id === "bailout" || this.monsters.revivable() > 0;
     if (!ready || !this.economy.payService(id)) return false;
     if (id === "repair") {
       p.health = VEHICLE.maxHealth;
       p.hurtAge = 0;
     } else if (id === "shield")
-      p.shield = Math.max(p.shield ?? 0, SHIELD_SERVICE_SECONDS);
+      p.shield = Math.max(
+        p.shield ?? 0,
+        SHIELD_SERVICE_SECONDS + (this.economy.market.perk("CSTL") ? 10 : 0),
+      );
     else if (id === "travel") {
       const x = clamp(to![0], 200, CONFIG.worldSize - 200),
         z = clamp(to![1], 200, CONFIG.worldSize - 200);
@@ -264,7 +267,7 @@ export class Simulation {
       p.v = [Math.sin(p.yaw) * p.speed, 0, Math.cos(p.yaw) * p.speed];
       p.pitch = 0;
       this.portalGrace = 2;
-    } else {
+    } else if (id === "wave") {
       this.monsters.revive(WAVE_SIZE);
       this.civilians.rebaseline(this.monsters.active());
     }
@@ -4105,6 +4108,18 @@ export class Simulation {
     if (this.economy) {
       if (this.plane.crashed <= 0) this.economy.collect(this.plane.p);
       this.economy.step(dt);
+      const p = this.plane;
+      if (
+        this.tick % 300 === 0 &&
+        p.crashed <= 0 &&
+        (p.hurtAge ?? Infinity) > 10 &&
+        (p.health ?? VEHICLE.maxHealth) < VEHICLE.maxHealth &&
+        this.economy.market.perk("GRUB")
+      )
+        p.health = Math.min(
+          VEHICLE.maxHealth,
+          (p.health ?? VEHICLE.maxHealth) + VEHICLE.maxHealth * 0.01,
+        );
     }
     this.stageMS.projectiles = performance.now() - projectilesStarted;
     const destructionStarted = performance.now();

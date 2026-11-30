@@ -376,6 +376,51 @@ export class GameAudio {
         };
     });
   }
+  private menuCtx?: AudioContext;
+  private marketAt = new Map<string, number>();
+  /** Stock market cues. Pausing suspends the flight mix, so menus use their own. */
+  market(kind: "bell" | "trade" | "fill" | "alert" | "crash" | "delist") {
+    if (this.muted || !this.volume || typeof AudioContext === "undefined") return;
+    const wall = performance.now();
+    if (wall - (this.marketAt.get(kind) ?? -Infinity) < 250) return;
+    this.marketAt.set(kind, wall);
+    const flying = this.ctx?.state === "running" && !!this.mix;
+    if (!flying) {
+      // Browsers keep a context silent until the first click or key press.
+      this.menuCtx ??= new AudioContext();
+      void this.menuCtx.resume().catch(() => {});
+    }
+    const c = flying ? this.ctx! : this.menuCtx!;
+    const cue = {
+      bell: { type: "sine", notes: [1568, 1568, 2093], gap: 0.16, length: 0.7, level: 0.1 },
+      trade: { type: "triangle", notes: [784, 1175], gap: 0.06, length: 0.16, level: 0.08 },
+      fill: { type: "triangle", notes: [1175, 988, 1568], gap: 0.08, length: 0.2, level: 0.08 },
+      alert: { type: "sine", notes: [1319, 1319], gap: 0.14, length: 0.2, level: 0.08 },
+      crash: { type: "sawtooth", notes: [440, 660, 440, 660, 440], gap: 0.3, length: 0.32, level: 0.06 },
+      delist: { type: "sawtooth", notes: [196, 147, 98], gap: 0.22, length: 0.5, level: 0.08 },
+    }[kind];
+    const gain = c.createGain();
+    gain.gain.value = flying ? 1 : this.volume;
+    gain.connect(flying ? this.mix! : c.destination);
+    cue.notes.forEach((frequency, i) => {
+      const voice = c.createOscillator(),
+        envelope = c.createGain(),
+        at = c.currentTime + i * cue.gap;
+      voice.type = cue.type as OscillatorType;
+      voice.frequency.setValueAtTime(frequency, at);
+      envelope.gain.setValueAtTime(0.0001, at);
+      envelope.gain.linearRampToValueAtTime(cue.level, at + 0.01);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, at + cue.length);
+      voice.connect(envelope).connect(gain);
+      voice.start(at);
+      voice.stop(at + cue.length + 0.02);
+      voice.onended = () => {
+        voice.disconnect();
+        envelope.disconnect();
+        if (i === cue.notes.length - 1) gain.disconnect();
+      };
+    });
+  }
   settlement(p: Vec3, kind: "cheer" | "sad") {
     if (kind === "cheer" && this.recording("cheer", p, 0.2, 2.5)) return;
     if (!this.ctx || this.ctx.state !== "running") return;

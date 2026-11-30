@@ -38,12 +38,35 @@ import * as save_coordinator from "./save-coordinator";
 import * as settings from "./settings";
 import { bindMenu } from "./menu";
 import { loadWallet, storeWallet } from "../economy/wallet";
-import { bindShop, noteSpend, renderWallet, showEarning } from "./wallet-ui";
+import {
+  bindShop,
+  noteSpend,
+  renderWallet,
+  setMarketPrices,
+  showEarning,
+} from "./wallet-ui";
 import { bindPremium, showCrates, showDaily, today } from "./monetization-ui";
-const menu = bindMenu(() => snapshot?.plane);
+import { history } from "./market-chart";
+import * as marketUI from "./market-ui";
+import * as marketHUD from "./market-hud";
+let marketOpened = false;
+const menu = bindMenu(
+  () => snapshot?.plane,
+  () => {
+    marketUI.paint();
+    if (!marketOpened) audio.market("bell");
+    marketOpened = true;
+  },
+);
+marketUI.bindMarket({ send: (command) => send(command) });
+marketHUD.bindTracker({
+  send: (command) => send(command),
+  alive: () => session.active && (snapshot?.plane.crashed ?? 0) <= 0,
+});
 bindShop({ send: (command) => send(command), waypoint: () => menu.waypoint() });
 bindPremium({ send: (command) => send(command), respawn: () => respawn() });
 renderWallet(loadWallet());
+marketUI.setMarketWallet(loadWallet());
 const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("world"),
@@ -535,6 +558,19 @@ async function handle(message: WorkerMessage) {
       storeWallet(message.wallet);
       view?.setCosmetics(message.wallet.equipped);
       renderWallet(message.wallet);
+      marketUI.setMarketWallet(message.wallet);
+      break;
+    case "market":
+      history.add(message.report);
+      setMarketPrices(message.report);
+      marketUI.receiveMarket(message.report);
+      marketHUD.receiveTracker(message.report);
+      break;
+    case "marketNotice":
+      marketUI.showMarketMessage(message.text);
+      marketHUD.trackerNotice(message.text);
+      if (message.kind !== "reject" && message.kind !== "info")
+        audio.market(message.kind);
       break;
     case "crate":
       showCrates(message.results);

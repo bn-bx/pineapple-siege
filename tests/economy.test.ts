@@ -37,6 +37,7 @@ import {
 import { ACTIVE_CONTRACTS } from "../src/economy/contracts";
 import * as THREE from "three";
 import { applyCosmetics } from "../src/render/cosmetics";
+import { normalizeMarket } from "../src/economy/market";
 import { normalizeWallet } from "../src/economy/wallet";
 import { Simulation, initializePhysics } from "../src/sim/simulation";
 import {
@@ -70,6 +71,7 @@ it("normalizes missing and corrupt wallets to the starting balance", () => {
     pity: 0,
     crates: 0,
     streak: { day: 0, count: 0 },
+    market: normalizeMarket(undefined),
     islands: {},
   });
   expect(normalizeWallet({ balance: -5, lifetime: "x", spent: NaN })).toEqual(
@@ -743,4 +745,74 @@ it("sells a shielded revive only while wrecked", () => {
   expect(s.plane.crashed).toBe(0);
   expect(s.plane.shield).toBeGreaterThanOrEqual(REVIVE_BUNDLE.shield);
   s.dispose();
+});
+
+it("moves each stock from the matching kind of play", () => {
+  const economy = new Economy(world, new Set(), wallet(100_000), () => {}, () => 0.25);
+  const impact = (t: "CSTL" | "HOME" | "GRUB" | "MIXR" | "BOOM" | "MNST" | "DOLE" | "CRTE") =>
+    economy.wallet.market.stocks[t].impact;
+  economy.entityRemoved(world.entities.find((e) => e.material === "stone")!);
+  expect(impact("CSTL")).toBeLessThan(0);
+  economy.entityRemoved(world.entities.find((e) => e.material === "wood")!);
+  expect(impact("GRUB")).toBeLessThan(0);
+  economy.defeated("monster", [0, 0, 0]);
+  expect(impact("MNST")).toBeLessThan(0);
+  expect(economy.charge("laser")).toBe(true);
+  expect(impact("BOOM")).toBeGreaterThan(0);
+  expect(economy.wallet.market.cycle.stress).toBeGreaterThan(0);
+  economy.collect([...economy.gold[0]]);
+  expect(impact("DOLE")).toBeGreaterThan(0);
+  economy.statueEnraged();
+  expect(impact("DOLE")).toBeLessThan(0);
+  economy.wallet.gems = CRATE_GEMS * 10;
+  economy.openCrates(10);
+  expect(impact("CRTE")).toBeGreaterThan(0);
+  const site = world.sites.findIndex((s) => s.kind === "hamlet");
+  for (const e of world.entities)
+    if (e.kind === "block" && world.sites[site].assemblies.includes(e.assembly))
+      economy.entityRemoved(e);
+  expect(impact("HOME")).toBeLessThan(0);
+  expect(impact("MIXR")).toBeGreaterThan(0);
+});
+
+it("keeps ammo prices within bounds whatever the market does", () => {
+  const economy = new Economy(
+    world, new Set(), { ...wallet(0), upgrades: { discount: 5 } }, () => {}, () => 0.25,
+  );
+  const m = economy.wallet.market;
+  for (const drift of [-1, 1])
+    for (const phase of ["normal", "recession", "depression", "recovery"] as const) {
+      m.stocks.BOOM.drift = drift;
+      m.cycle.phase = phase;
+      expect(economy.cost("cannon")).toBe(0);
+      expect(economy.cost("laser")).toBeGreaterThanOrEqual(AMMO_COST.laser * 0.45 - 10);
+      expect(economy.cost("laser")).toBeLessThanOrEqual(AMMO_COST.laser * 1.4 + 10);
+    }
+  m.cycle.phase = "depression";
+  expect(economy.award(100, "x")).toBe(70);
+});
+
+it("trades through the wallet without counting as spending", () => {
+  const economy = new Economy(world, new Set(), wallet(10_000), () => {}, () => 0.25);
+  expect(economy.trade("CSTL", "buy", 10)).toBeUndefined();
+  expect(economy.wallet.spent).toBe(0);
+  economy.wallet.market.stocks.CSTL.drift = 0.5;
+  const before = economy.wallet.balance;
+  economy.trade("CSTL", "sell", 10);
+  const profit = economy.wallet.balance - 10_000;
+  expect(economy.wallet.balance).toBeGreaterThan(before);
+  expect(economy.wallet.lifetime).toBe(profit);
+  const bad = new Economy(world, new Set(), wallet(100), () => {}, () => 0.25);
+  expect(bad.trade("CSTL", "buy", 10)).toBeTypeOf("string");
+  expect(bad.wallet.balance).toBe(100);
+});
+
+it("never sells trophies and refuses a bailout in good times", () => {
+  const economy = new Economy(world, new Set(), wallet(100_000), () => {}, () => 0.25);
+  expect(economy.buyItem("jet-bull")).toBe(false);
+  expect(economy.payService("bailout")).toBe(false);
+  expect(economy.wallet.balance).toBe(100_000);
+  economy.market.panic("swan");
+  expect(economy.payService("bailout")).toBe(true);
+  expect(economy.wallet.market.cycle.phase).toBe("recovery");
 });

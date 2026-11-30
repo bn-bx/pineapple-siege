@@ -219,6 +219,30 @@ self.onmessage = async (event: MessageEvent<GameCommand>) => {
         sim.economy?.openCrates(m.count);
         publish(paused);
         break;
+      case "trade":
+        sim.economy?.trade(m.ticker, m.side, m.shares);
+        break;
+      case "closePositions":
+        sim.economy?.closePositions();
+        break;
+      case "setOrders":
+        sim.economy?.setOrders(m.ticker, m.stop, m.take);
+        break;
+      case "setAlert":
+        sim.economy?.setAlert(m.ticker, m.price);
+        break;
+      case "buyTip":
+        sim.economy?.buyTip();
+        break;
+      case "debugMarket":
+        if (debug && sim.economy) {
+          const market = sim.economy.market;
+          if (m.stress) market.stress(m.stress, "nuclear");
+          if (m.phase === "panic") market.panic("swan");
+          if (m.phase === "skip") market.state.cycle.left = 1;
+          sim.economy.tickMarket(!paused);
+        }
+        break;
       case "exchangeDust":
         sim.economy?.exchangeDust();
         publish(paused);
@@ -378,7 +402,18 @@ self.onmessage = async (event: MessageEvent<GameCommand>) => {
     });
   }
 };
+// The exchange keeps trading while the game is paused, one tick a second.
+let marketAt = 0;
 setInterval(() => {
+  const now = performance.now();
+  if (sim && now - marketAt >= 1000) {
+    marketAt = now - marketAt < 1500 ? marketAt + 1000 : now;
+    try {
+      sim.economy?.tickMarket(!paused);
+    } catch (e) {
+      console.error(e);
+    }
+  }
   if (!sim || paused) {
     scheduler.reset(performance.now());
     return;

@@ -8,6 +8,8 @@ import {
   type UpgradeId,
 } from "./pricing";
 import type { Contract, ContractKind } from "./contracts";
+import { normalizeMarket, type MarketState } from "./market";
+import { isTicker } from "./stocks";
 
 /** Golden pineapples and contracts for one island. */
 export interface IslandProgress {
@@ -25,6 +27,8 @@ const CONTRACT_KINDS: ContractKind[] = [
   "stone",
   "gold",
   "combo",
+  "push",
+  "tradeProfit",
 ];
 export const islandKey = (world: { seed: number; realm?: string }) =>
   `${world.realm ?? "surface"}:${world.seed}`;
@@ -53,6 +57,8 @@ export interface Wallet {
   crates: number;
   /** Daily login streak: last claimed day number and streak length. */
   streak: { day: number; count: number };
+  /** Stock exchange prices, positions and records. */
+  market: MarketState;
   /** Per-island progress, keyed by `islandKey`. */
   islands: Record<string, IslandProgress>;
 }
@@ -89,6 +95,7 @@ export function normalizeWallet(value: unknown): Wallet {
       day: amount(v.streak?.day, 0),
       count: amount(v.streak?.count, 0),
     },
+    market: normalizeMarket(v.market),
     islands: normalizeIslands(v.islands),
   };
   for (const slot of EQUIP_SLOTS) {
@@ -116,6 +123,8 @@ function normalizeIslands(value: unknown): Record<string, IslandProgress> {
               (c): c is Contract =>
                 !!c &&
                 CONTRACT_KINDS.includes(c.kind) &&
+                (c.kind !== "push" ||
+                  (isTicker(c.ticker) && typeof c.up === "boolean")) &&
                 typeof c.text === "string" &&
                 amount(c.goal, 0) > 0 &&
                 amount(c.reward, -1) >= 0,
@@ -127,6 +136,7 @@ function normalizeIslands(value: unknown): Record<string, IslandProgress> {
               progress: Math.min(amount(c.goal, 1), amount(c.progress, 0)),
               reward: amount(c.reward, 0),
               ...(Number.isInteger(c.site) ? { site: c.site } : {}),
+              ...(c.kind === "push" ? { ticker: c.ticker, up: c.up } : {}),
             }))
             .slice(0, 3)
         : [],

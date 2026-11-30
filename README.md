@@ -23,6 +23,8 @@ The production application in `dist/` needs no backend or external asset service
 
 ## Play
 
+The Market tab is a simulated stock exchange played with in-game pineapple bucks. Eight stocks react to what you destroy, kill, collect and fire. You can buy, sell and short, set stops, targets and alerts, and follow charts, news, a rival fund and crash phases. Prices also move while paused, but not while the game is closed.
+
 | Input         | Action                                     |
 | ------------- | ------------------------------------------ |
 | Mouse / A, D  | Steer                                      |
@@ -33,6 +35,8 @@ The production application in `dist/` needs no backend or external asset service
 | R             | Respawn                                    |
 | Escape        | Pause                                      |
 | C             | Chase / cinematic camera                   |
+| M             | Market tracker: off / compact / full       |
+| [ ] = - 0     | Pick a stock, buy, sell or short, close    |
 | P             | Frozen photo mode                          |
 | Double-click  | Center steering                            |
 

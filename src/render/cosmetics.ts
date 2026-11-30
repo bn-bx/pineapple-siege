@@ -19,16 +19,19 @@ const JET_PAINT: Record<string, { color: string; metalness?: number; roughness?:
   "jet-pink": { color: "#ff5fa2" },
   "jet-chrome": { color: "#f4f6f8", metalness: 1, roughness: 0.08 },
   "jet-diamond": { color: "#a8f0ff", metalness: 1, roughness: 0.02 },
+  "jet-bull": { color: "#ffc21a", metalness: 1, roughness: 0.12 },
 };
 const TRUCK_PAINT: Record<string, string> = {
   "truck-red": "#d23b2a",
   "truck-army": "#5a6b34",
   "truck-pearl": "#ece8df",
+  "truck-bear": "#7a2430",
 };
 const FLAME: Record<string, string> = {
   "trail-plasma": "#4fb8ff",
   "trail-toxic": "#7dff4f",
   "trail-royal": "#b06bff",
+  "trail-ticker": "#f4ffe0",
 };
 export const BLAST_THEMES: Record<string, { particles: string[]; flash: string }> = {
   "blast-ice": { particles: ["#e6f8ff", "#9fd8ff", "#4fa3e0", "#8aa3b8"], flash: "#bfe9ff" },

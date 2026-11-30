@@ -6,6 +6,8 @@ import type {
   WorkerMessage,
   WorldData,
 } from "../types";
+import { Market, type MarketView } from "./market";
+import { SHOCK, STRESS, type Ticker } from "./stocks";
 import {
   AMMO_COST,
   BOUNTY,
@@ -87,6 +89,30 @@ export interface EconomyView {
 }
 
 const WALLET_REPORT_INTERVAL = 0.25;
+/** Drifting share prices alone are stored at most this often (seconds). */
+const MARKET_STORE_INTERVAL = 5;
+/** Perk multipliers. */
+const PERK = { ammo: 0.92, service: 0.75, truck: 1.2, monster: 1.1, gold: 1.2, gems: 5 };
+/** Bounds on an ammo price after every discount and surcharge. */
+const AMMO_BOUNDS = [0.45, 1.4];
+const SITE_STOCK: Record<string, [Ticker, number]> = {
+  castle: ["CSTL", SHOCK.grandCastle],
+  "small-castle": ["CSTL", SHOCK.castle],
+  watchtower: ["CSTL", SHOCK.watchtower],
+  town: ["HOME", SHOCK.town],
+  hamlet: ["HOME", SHOCK.hamlet],
+  farm: ["GRUB", SHOCK.farm],
+  windmill: ["GRUB", SHOCK.farm],
+  watermill: ["GRUB", SHOCK.farm],
+  logging: ["GRUB", SHOCK.farm],
+  harbor: ["GRUB", SHOCK.farm],
+};
+
+/** Everything the page shows about the market, sent about once a second. */
+export interface MarketReport extends MarketView {
+  ammo: Record<WeaponId, number>;
+  services: Record<ServiceId, number>;
+}
 
 /**
  * Worker-side owner of the pineapple-bucks wallet. Destruction, kills and
@@ -110,14 +136,37 @@ export class Economy {
   readonly gold: Vec3[];
   private island: IslandProgress;
   private gadgetCooldown = 0;
+  readonly market: Market;
+  private marketClock = 0;
+  /** Fractions of a percent not yet counted toward push contracts. */
+  private pushCarry: Partial<Record<string, number>> = {};
 
   constructor(
     private world: WorldData,
     removed: ReadonlySet<number>,
     wallet: Wallet,
     private emit: (message: WorkerMessage) => void,
+    marketRandom: () => number = Math.random,
   ) {
     this.wallet = normalizeWallet(wallet);
+    this.market = new Market(
+      this.wallet.market,
+      {
+        balance: () => this.wallet.balance,
+        move: (amount, label, gain = 0) => {
+          this.wallet.balance += amount;
+          this.wallet.lifetime += gain;
+          this.walletDirty = true;
+          if (amount) this.emit({ type: "earn", amount, label });
+        },
+        award: (amount, label) => void this.award(amount, label),
+        notice: (text, kind) => this.emit({ type: "marketNotice", text, kind }),
+        earned: (id) => this.grant(id),
+        closed: (profit) => this.advance("tradeProfit", Math.round(profit)),
+        pushed: (ticker, amount) => this.countPush(ticker, amount),
+      },
+      marketRandom,
+    );
     const siteByAssembly = new Map<string, number>();
     world.sites.forEach((site, index) => {
       if (site.kind === "pineapple-god") return;
@@ -181,6 +230,10 @@ export class Economy {
                 .filter((c) => c.kind === "gold")
                 .reduce((n, c) => n + c.goal - c.progress, 0),
             active: this.island.contracts.map((c) => c.kind),
+            market: {
+              pushable: this.pushable(),
+              open: !this.market.crashed,
+            },
           },
           this.world.seed,
           this.island.counter++,
@@ -189,6 +242,109 @@ export class Economy {
       this.walletDirty = true;
     }
   }
+  /** Stocks the player can still move on this island. */
+  private pushable() {
+    const kinds = new Set(
+      this.standingSites().map((i) => {
+        const s = this.world.sites[i];
+        return SITE_STOCK[s.kind === "hamlet" && s.town ? "town" : s.kind]?.[0];
+      }),
+    );
+    const list: { ticker: Ticker; up: boolean; percent: number }[] = [
+      { ticker: "MNST", up: false, percent: 6 },
+      { ticker: "BOOM", up: true, percent: 8 },
+    ];
+    if (kinds.has("CSTL")) list.push({ ticker: "CSTL", up: false, percent: 10 });
+    if (kinds.has("HOME")) list.push({ ticker: "HOME", up: false, percent: 8 });
+    if (kinds.has("GRUB")) list.push({ ticker: "GRUB", up: false, percent: 6 });
+    return list.filter((p) => !this.wallet.market.stocks[p.ticker].delisted);
+  }
+  private countPush(ticker: Ticker, amount: number) {
+    const up = amount > 0,
+      key = `${ticker}${up}`;
+    const total = (this.pushCarry[key] ?? 0) + Math.abs(amount) * 100;
+    const whole = Math.floor(total);
+    this.pushCarry[key] = total - whole;
+    if (whole)
+      this.advance("push", whole, (c) => c.ticker === ticker && c.up === up);
+  }
+  /** Grants a trophy item once. */
+  private grant(id: string) {
+    const item = itemById(id);
+    if (!item || this.owns(id)) return;
+    this.wallet.owned.push(id);
+    this.wallet.equipped[item.slot] = id;
+    this.walletDirty = true;
+    this.emit({
+      type: "marketNotice",
+      text: `Trophy unlocked: ${item.name}!`,
+      kind: "info",
+    });
+  }
+
+  // --- Stock exchange ------------------------------------------------------
+
+  /** One second of market time, in flight or paused. */
+  tickMarket(flying: boolean) {
+    this.market.step(flying);
+    if (++this.marketClock >= MARKET_STORE_INTERVAL) {
+      this.marketClock = 0;
+      this.walletDirty = true;
+    }
+    if (!flying && this.walletDirty) this.flush();
+    this.announceMarket();
+  }
+  announceMarket() {
+    const services = {} as Record<ServiceId, number>;
+    for (const s of SERVICES) services[s.id] = this.servicePrice(s.id);
+    this.emit({
+      type: "market",
+      report: {
+        ...this.market.view(),
+        ammo: {
+          cannon: this.cost("cannon"),
+          gravityBomb: this.cost("gravityBomb"),
+          nuke: this.cost("nuke"),
+          laser: this.cost("laser"),
+        },
+        services,
+      },
+    });
+  }
+  trade(
+    ticker: Ticker,
+    side: "buy" | "sell" | "short" | "cover",
+    shares: number,
+  ) {
+    const reason = this.market.trade(ticker, side, shares);
+    this.flush();
+    this.announceMarket();
+    return reason;
+  }
+  closePositions() {
+    this.market.closeAll();
+    this.flush();
+    this.announceMarket();
+  }
+  setOrders(ticker: Ticker, stop?: number, take?: number) {
+    const ok = this.market.setOrders(ticker, stop, take);
+    this.flush();
+    this.announceMarket();
+    return ok;
+  }
+  setAlert(ticker: Ticker, price?: number) {
+    this.market.setAlert(ticker, price);
+    this.flush();
+    this.announceMarket();
+  }
+  buyTip() {
+    const reason = this.market.buyTip();
+    if (reason) this.emit({ type: "marketNotice", text: reason, kind: "reject" });
+    this.flush();
+    this.announceMarket();
+    return reason;
+  }
+
   /** Advances matching contracts and pays out any that complete. */
   private advance(
     kind: ContractKind,
@@ -201,10 +357,11 @@ export class Economy {
       c.progress =
         kind === "combo"
           ? Math.max(c.progress, amount)
-          : Math.min(c.goal, c.progress + amount);
+          : Math.max(0, Math.min(c.goal, c.progress + amount));
       this.walletDirty = true;
       if (c.progress < c.goal) continue;
       completed = true;
+      this.market.stress(STRESS.contract);
       this.award(c.reward, `CONTRACT · ${c.text.toUpperCase()}`);
     }
     if (!completed) return;
@@ -227,8 +384,10 @@ export class Economy {
         continue;
       this.island.gold.push(i);
       const found = this.island.gold.length;
+      this.market.shock("DOLE", SHOCK.gold, true, "Golden pineapple found");
+      this.market.stress(STRESS.gold);
       this.award(
-        GOLD_PAYOUT,
+        GOLD_PAYOUT * (this.market.perk("DOLE") ? PERK.gold : 1),
         `GOLDEN PINEAPPLE ${found}/${this.gold.length}`,
         [...g],
       );
@@ -267,7 +426,7 @@ export class Economy {
           ? {
               id: item.id,
               name: item.name,
-              use: this.price(item.use ?? 0),
+              use: this.gadgetPrice(item),
               cooldown: Math.max(0, this.gadgetCooldown),
             }
           : undefined;
@@ -288,9 +447,27 @@ export class Economy {
   }
   cost(weapon: WeaponId) {
     const discount = UPGRADES.find((u) => u.id === "discount")!.step;
+    const scale =
+      (1 - discount * this.tier("discount")) *
+      this.market.ammo() *
+      this.market.prices() *
+      (this.market.perk("BOOM") ? PERK.ammo : 1);
     return this.price(
-      AMMO_COST[weapon] * (1 - discount * this.tier("discount")),
+      AMMO_COST[weapon] *
+        Math.max(AMMO_BOUNDS[0], Math.min(AMMO_BOUNDS[1], scale)),
     );
+  }
+  private gadgetPrice(item: ShopItem) {
+    return this.price((item.use ?? 0) * this.market.prices());
+  }
+  servicePrice(id: ServiceId) {
+    const base = SERVICES.find((s) => s.id === id)!.price;
+    if (id === "bailout") return this.price(base);
+    const perk =
+      (id === "repair" || id === "shield") && this.market.perk("HOME")
+        ? PERK.service
+        : 1;
+    return this.price(base * this.market.prices() * perk);
   }
   buyGems(id: GemBundleId) {
     const bundle = GEM_BUNDLES.find((b) => b.id === id);
@@ -314,6 +491,14 @@ export class Economy {
     if (this.wallet.gems < CRATE_GEMS * count) return undefined;
     this.wallet.gems -= CRATE_GEMS * count;
     const results = Array.from({ length: count }, () => this.rollCrate(random));
+    this.market.shock(
+      "CRTE",
+      SHOCK.crate * count,
+      true,
+      `${count} ${count === 1 ? "crate" : "crates"} opened`,
+    );
+    if (count >= STRESS.crateBatchSize)
+      this.market.stress(STRESS.crateBatch, "crates");
     this.flush();
     this.emit({ type: "crate", results });
     return results;
@@ -322,6 +507,7 @@ export class Economy {
   private rollCrate(random: () => number): CrateResult {
     const w = this.wallet;
     w.crates++;
+    if (w.crates % 10 === 0 && this.market.perk("CRTE")) w.gems += PERK.gems;
     w.pity++;
     let roll = random(),
       rarity: Rarity = "common";
@@ -422,7 +608,7 @@ export class Economy {
   /** Buys a cosmetic, gadget or perk once, equipping it straight away. */
   buyItem(id: string) {
     const item = itemById(id);
-    if (!item || item.crateOnly || this.owns(id)) return false;
+    if (!item || item.crateOnly || item.earned || this.owns(id)) return false;
     if (!this.pay(this.price(item.price), item.name.toUpperCase())) return false;
     this.wallet.owned.push(id);
     if (item.slot !== "perk") this.wallet.equipped[item.slot] = id;
@@ -444,16 +630,21 @@ export class Economy {
   useGadget(): ShopItem | undefined {
     const item = itemById(this.wallet.equipped.gadget);
     if (!item || this.gadgetCooldown > 0) return undefined;
-    if (!this.pay(this.price(item.use ?? 0), item.name.toUpperCase()))
-      return undefined;
+    const use = this.gadgetPrice(item);
+    if (!this.pay(use, item.name.toUpperCase())) return undefined;
+    this.market.shock("BOOM", use * SHOCK.ammoPerBuck);
     this.gadgetCooldown = item.cooldown ?? 0;
     return item;
   }
   /** Pays for a service; the simulation applies its effect on success. */
   payService(id: ServiceId) {
     const service = SERVICES.find((s) => s.id === id)!;
-    if (!this.pay(this.price(service.price), service.name.toUpperCase()))
+    if (id === "bailout" && !this.market.crashed) return false;
+    if (!this.pay(this.servicePrice(id), service.name.toUpperCase()))
       return false;
+    if (id === "bailout") this.market.bailout();
+    if (id === "wave")
+      this.market.shock("MNST", SHOCK.wave, true, "Monsters return to work");
     this.flush();
     return true;
   }
@@ -476,11 +667,14 @@ export class Economy {
     this.wallet.balance -= cost;
     this.wallet.spent += cost;
     this.walletDirty = true;
+    this.market.shock("BOOM", cost * SHOCK.ammoPerBuck);
+    if (weapon === "nuke") this.market.stress(STRESS.nuke, "nuclear");
+    if (weapon === "laser") this.market.stress(STRESS.laser, "nuclear");
     return true;
   }
 
   private credit(amount: number) {
-    amount = Math.round(amount * this.bonus("bounty"));
+    amount = Math.round(amount * this.bonus("bounty") * this.market.earnings());
     if (amount <= 0) return 0;
     this.wallet.balance += amount;
     this.wallet.lifetime += amount;
@@ -495,11 +689,16 @@ export class Economy {
   }
 
   entityRemoved(e: Entity, role?: StatueRole) {
+    if (role === "eye")
+      this.market.shock("DOLE", SHOCK.eye, true, "The God loses an eye");
     if (role === "eye") this.award(STATUE_PAYOUT.eye, "GOD'S EYE SHATTERED", [...e.p]);
     else if (role === "figure") this.pool(STATUE_PAYOUT.figure, e.p);
     else this.pool(MATERIAL_PAYOUT[e.material] ?? 1, e.p);
     if ((STONE_MATERIALS as readonly string[]).includes(e.material))
       this.advance("stone");
+    if ((STONE_MATERIALS as readonly string[]).includes(e.material))
+      this.market.shock("CSTL", SHOCK.stone);
+    else if (e.material === "wood") this.market.shock("GRUB", SHOCK.wood);
     const site = this.siteOf.get(e.id);
     if (site === undefined || this.siteLeveled[site]) return;
     this.siteRemoved[site]++;
@@ -510,6 +709,12 @@ export class Economy {
     const kind = s.kind === "hamlet" && s.town ? "town" : s.kind;
     const payout = SITE_LEVELED_PAYOUT[kind];
     if (payout) this.award(payout, `${siteName(kind)} LEVELED`, [...s.p]);
+    const stock = SITE_STOCK[kind];
+    if (stock)
+      this.market.shock(stock[0], stock[1], true, `${siteName(kind)} leveled`);
+    this.market.shock("MIXR", SHOCK.rebuild);
+    if (kind === "castle") this.market.stress(STRESS.grandCastle, "housing");
+    if (kind === "town") this.market.stress(STRESS.town, "housing");
     this.advance("level", 1, (c) => c.site === site);
   }
 
@@ -520,6 +725,8 @@ export class Economy {
   }
 
   statueEnraged(p?: Vec3) {
+    this.market.shock("DOLE", SHOCK.god, true, "The Pineapple God is angered");
+    this.market.stress(STRESS.god, "god");
     this.award(STATUE_PAYOUT.enraged, "PINEAPPLE GOD ANGERED", p);
   }
 
@@ -536,13 +743,17 @@ export class Economy {
         : this.world.realm === "hell"
           ? BOUNTY.jet
           : BOUNTY.monster * (enraged ? BOUNTY.enraged : 1);
+    this.market.shock("MNST", kind === "fly" ? SHOCK.fly : SHOCK.monster);
+    const perks =
+      (kind === "monster" && this.market.perk("MNST") ? PERK.monster : 1) *
+      (driving && this.market.perk("MIXR") ? PERK.truck : 1);
     this.chain = this.chainTime > 0 ? this.chain + 1 : 1;
     this.chainTime = COMBO_WINDOW;
     const multiplier = comboMultiplier(this.chain);
     const name =
       kind === "fly" ? "FLY" : this.world.realm === "hell" ? "JET" : "MONSTER";
     this.award(
-      base * multiplier,
+      base * multiplier * perks,
       multiplier > 1 ? `${name} · COMBO ×${multiplier}` : `${name} BOUNTY`,
       p,
     );
