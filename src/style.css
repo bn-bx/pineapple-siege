@@ -2372,6 +2372,10 @@ body[data-hud-theme="ice"] #flightHUD > * {
   font-weight: 700;
   text-align: center;
 }
+.crate-slider {
+  width: 100%;
+  margin: 0 0 10px;
+}
 .crate-pity {
   color: #ffb347 !important;
 }
@@ -2475,6 +2479,56 @@ body[data-hud-theme="ice"] #flightHUD > * {
   .premium-modal.wide .crate-reels.many {
     grid-template-columns: 1fr 1fr;
   }
+}
+/* Many crates at once: up to five columns of small reels. */
+.premium-modal.dense {
+  width: min(1240px, calc(100vw - 32px));
+  max-width: none;
+  padding: 16px 20px 0;
+}
+.premium-modal.dense .crate-reels.many {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 6px 10px;
+}
+@media (min-width: 700px) {
+  .premium-modal.dense .crate-reels.many {
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  }
+}
+.premium-modal.dense .crate-reel {
+  height: 36px;
+}
+.premium-modal.dense .crate-strip {
+  gap: 4px;
+  padding: 4px;
+}
+.premium-modal.dense .crate-strip .tile {
+  width: 26px;
+  height: 26px;
+  font-size: 14px;
+}
+.premium-modal.dense .crate-prize {
+  overflow: hidden;
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Narrow reels have no hover to reveal a cut-off prize, so it wraps. */
+@media (max-width: 699px) {
+  .premium-modal.dense .crate-prize {
+    min-height: 2.8em;
+    white-space: normal;
+  }
+}
+.premium-modal .crate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  position: sticky;
+  bottom: 0;
+  background: #10242a;
 }
 .crate-prize {
   margin: 16px 0 8px;

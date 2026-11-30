@@ -29,7 +29,11 @@ A failed build leaves the last successful production deployment live. Fix the bu
 
 ## Current release
 
-`parallel-crates-2026-11-30` lets players open up to 10 Pineapple Crates at once. The shop has a quantity picker with a Max button, and one reel per crate spins together in a single popup. A batch is all or nothing: if the gems do not cover every crate, none open and nothing is charged. Odds, prizes and the epic guarantee are unchanged and apply crate by crate. Wallets, saves and world generation are unchanged.
+`fifty-crates-2026-11-30` raises the parallel crate limit from 10 to 50 and gives each reel in a batch its own randomized spin time (about 4.6 to 8.6 s for 50). The shop adds a quantity slider, and batches over 10 use compact reels in up to five columns. Odds, prizes, wallets and saves are unchanged.
+
+**Validation.** TypeScript, the production build and the economy suite (35 tests) passed. Headless Chrome at desktop and phone sizes opened 50 crates with no page errors. The full suite was not run for this release.
+
+Previous release: `parallel-crates-2026-11-30` lets players open up to 10 Pineapple Crates at once. The shop has a quantity picker with a Max button, and one reel per crate spins together in a single popup. A batch is all or nothing: if the gems do not cover every crate, none open and nothing is charged. Odds, prizes and the epic guarantee are unchanged and apply crate by crate. Wallets, saves and world generation are unchanged.
 
 **Validation.** TypeScript and the production build passed. The full suite passed 731 of 733 tests; the only failures are the two pre-existing island-hash tests in `tests/island-overhaul.test.ts`, which fail identically without this change. Headless Chrome at desktop and phone sizes opened batches of three and ten with no page errors.
 

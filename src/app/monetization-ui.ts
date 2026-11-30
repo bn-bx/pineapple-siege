@@ -74,6 +74,11 @@ export function bindPremium(premiumHost: PremiumHost) {
   if (less) less.onclick = () => setCrateCount(crateCount - 1);
   const more = $<HTMLButtonElement>("crateMore");
   if (more) more.onclick = () => setCrateCount(crateCount + 1);
+  const slider = $<HTMLInputElement>("crateSlider");
+  if (slider) {
+    slider.max = String(MAX_CRATES);
+    slider.oninput = () => setCrateCount(slider.valueAsNumber);
+  }
   const max = $<HTMLButtonElement>("crateMax");
   if (max) max.onclick = () => setCrateCount(affordableCrates());
   const dust = $<HTMLButtonElement>("exchangeDust");
@@ -152,6 +157,8 @@ function renderCrates() {
     cost = crateCount * CRATE_GEMS;
   const count = $("crateCount");
   if (count) count.textContent = `×${crateCount}`;
+  const slider = $<HTMLInputElement>("crateSlider");
+  if (slider) slider.value = String(crateCount);
   const disable = (id: string, disabled: boolean) => {
     const button = $<HTMLButtonElement>(id);
     if (button) button.disabled = disabled;
@@ -206,6 +213,24 @@ function crateReel(result: CrateResult, row: number) {
   return { reel, spin };
 }
 
+/**
+ * A different spin time in seconds for each reel, in random order. Each reel
+ * gets its own slice of the spread, so no two ever stop together.
+ */
+export function spinTimes(count: number, random: () => number = Math.random) {
+  if (count === 1) return [5.2];
+  const spread = Math.min(4, 0.4 * count);
+  const times = Array.from(
+    { length: count },
+    (_, i) => 4.6 + (spread * (i + 0.2 + 0.6 * random())) / count,
+  );
+  for (let i = count - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [times[i], times[j]] = [times[j], times[i]];
+  }
+  return times;
+}
+
 /** What a crate paid out; `equipped` is false if a later prize replaced it. */
 function prizeText(result: CrateResult, equipped: boolean) {
   if (result.duplicate)
@@ -220,7 +245,8 @@ export function showCrates(results: CrateResult[]) {
   if (!results.length) return;
   const dialog = modal();
   const many = results.length > 1;
-  dialog.classList.toggle("wide", results.length > 4);
+  dialog.classList.toggle("wide", results.length > 4 && results.length <= 10);
+  dialog.classList.toggle("dense", results.length > 10);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const slotOf = (r: CrateResult) =>
     r.itemId && !r.duplicate ? itemById(r.itemId)?.slot : undefined;
@@ -230,7 +256,7 @@ export function showCrates(results: CrateResult[]) {
     : "Opening Pineapple Crate…";
   const reels = document.createElement("div");
   reels.className = many ? "crate-reels many" : "crate-reels";
-  // Each reel stops a beat after the one before it.
+  const times = spinTimes(results.length);
   const rows = results.map((result, i) => {
     const { reel, spin } = crateReel(result, i);
     const prize = document.createElement("p");
@@ -238,11 +264,11 @@ export function showCrates(results: CrateResult[]) {
     const row = document.createElement("div");
     row.append(reel, prize);
     reels.append(row);
-    const seconds = reduced ? 0 : 5.2 + i * 0.15;
+    const seconds = reduced ? 0 : times[i];
     const slot = slotOf(result);
     const equipped = !results.slice(i + 1).some((r) => slotOf(r) === slot);
     const reveal = () => {
-      prize.textContent = prizeText(result, equipped);
+      prize.textContent = prize.title = prizeText(result, equipped);
       prize.dataset.rarity = result.rarity;
     };
     return { spin, seconds, reveal };
@@ -269,7 +295,10 @@ export function showCrates(results: CrateResult[]) {
     dialog.close();
     host?.send({ type: "openCrate", count: next });
   };
-  dialog.replaceChildren(title, reels, close, again);
+  const actions = document.createElement("div");
+  actions.className = "crate-actions";
+  actions.append(close, again);
+  dialog.replaceChildren(title, reels, actions);
   dialog.showModal();
   requestAnimationFrame(() => {
     for (const row of rows) row.spin(row.seconds);
@@ -292,7 +321,7 @@ export function showCrates(results: CrateResult[]) {
       if (next < 1) again.textContent = "Out of gems? Get more in the Shop!";
       else offer();
     },
-    delay(rows[rows.length - 1].seconds),
+    delay(Math.max(...rows.map((r) => r.seconds))),
   );
 }
 
@@ -365,6 +394,6 @@ function modal() {
     document.body.append(dialog);
   }
   if (dialog.open) dialog.close();
-  dialog.classList.remove("wide");
+  dialog.classList.remove("wide", "dense");
   return dialog;
 }

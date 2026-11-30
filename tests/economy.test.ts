@@ -1,3 +1,4 @@
+import { spinTimes } from "../src/app/monetization-ui";
 import { beforeAll, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { Economy } from "../src/economy/earnings";
@@ -642,6 +643,19 @@ it("opens crates in parallel, all or nothing", () => {
     gems: CRATE_GEMS * 2,
     crates: MAX_CRATES,
   });
+});
+
+it("opens fifty crates at once with a different spin time for each", () => {
+  expect(MAX_CRATES).toBe(50);
+  for (const count of [1, 2, 10, MAX_CRATES]) {
+    const times = spinTimes(count);
+    expect(times).toHaveLength(count);
+    const sorted = [...times].sort((a, b) => a - b);
+    for (let i = 1; i < count; i++)
+      expect(sorted[i] - sorted[i - 1]).toBeGreaterThan(0.03);
+    expect(sorted[0]).toBeGreaterThan(4.5);
+    expect(sorted[count - 1]).toBeLessThan(9);
+  }
 });
 
 it("counts pity across a parallel batch", () => {
