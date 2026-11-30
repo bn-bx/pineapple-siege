@@ -176,35 +176,58 @@ function renderCrates() {
       : `Open ${crateCount === 1 ? "Pineapple Crate" : `${crateCount} Pineapple Crates`} · 💎 ${cost}`;
 }
 
-/** The crate reel: it always slows down right next to a legendary. */
-function crateReel(result: CrateResult, row: number) {
-  const tiles = 48,
-    landing = 40,
+const REEL_TILES = 48,
+  REEL_LANDING = 40;
+/** Share of losing reels that stop a hair away from a legendary. */
+const NEAR_MISS = 0.2;
+
+/** A reel's tiles and where in the landing tile (0..1) the pointer stops. */
+export function reelLayout(
+  rarity: Rarity,
+  random: () => number = Math.random,
+): { tiles: Rarity[]; stop: number } {
+  const tiles = Array.from({ length: REEL_TILES }, (): Rarity => {
+    const r = random() * 100;
+    return r < 3 ? "legendary" : r < 15 ? "epic" : r < 40 ? "rare" : "common";
+  });
+  tiles[REEL_LANDING] = rarity;
+  let stop = 0.15 + 0.7 * random();
+  if (rarity !== "legendary") {
+    const before = REEL_LANDING - 1,
+      after = REEL_LANDING + 1;
+    // Only deliberate near misses put a legendary beside the pointer.
+    for (const i of [before, after])
+      if (tiles[i] === "legendary") tiles[i] = "common";
+    if (random() < NEAR_MISS) {
+      // Either just short of the legendary or just past it.
+      const past = random() < 0.5;
+      tiles[past ? before : after] = "legendary";
+      stop = past ? 0.07 : 0.93;
+    }
+  }
+  return { tiles, stop };
+}
+
+/** One spinning crate reel. */
+function crateReel(result: CrateResult) {
+  const { tiles, stop } = reelLayout(result.rarity),
     reel = document.createElement("div");
   reel.className = "crate-reel";
   const strip = document.createElement("div");
   strip.className = "crate-strip";
-  const pick = (i: number): Rarity => {
-    if (i === landing) return result.rarity;
-    // The near miss: the tile just past the pointer is always legendary.
-    if (i === landing + 1 && result.rarity !== "legendary") return "legendary";
-    const r = ((i + row * 61) * 7919) % 100;
-    return r < 3 ? "legendary" : r < 15 ? "epic" : r < 40 ? "rare" : "common";
-  };
-  for (let i = 0; i < tiles; i++) {
+  for (const rarity of tiles) {
     const tile = document.createElement("i");
-    tile.className = `tile ${pick(i)}`;
-    tile.textContent = pick(i) === "legendary" ? "💎" : "🍍";
+    tile.className = `tile ${rarity}`;
+    tile.textContent = rarity === "legendary" ? "💎" : "🍍";
     strip.append(tile);
   }
   const pointer = document.createElement("b");
   pointer.className = "crate-pointer";
   reel.append(strip, pointer);
   const spin = (seconds: number) => {
-    const tile = strip.children[landing] as HTMLElement;
-    // Stop at the tile's far edge, a hair away from the legendary.
+    const tile = strip.children[REEL_LANDING] as HTMLElement;
     const target =
-      tile.offsetLeft + tile.offsetWidth * 0.93 - reel.clientWidth / 2;
+      tile.offsetLeft + tile.offsetWidth * stop - reel.clientWidth / 2;
     strip.style.transition = seconds
       ? `transform ${seconds}s cubic-bezier(0.05, 0.7, 0.1, 1)`
       : "none";
@@ -258,7 +281,7 @@ export function showCrates(results: CrateResult[]) {
   reels.className = many ? "crate-reels many" : "crate-reels";
   const times = spinTimes(results.length);
   const rows = results.map((result, i) => {
-    const { reel, spin } = crateReel(result, i);
+    const { reel, spin } = crateReel(result);
     const prize = document.createElement("p");
     prize.className = "crate-prize";
     const row = document.createElement("div");

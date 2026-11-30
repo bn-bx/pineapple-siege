@@ -1,4 +1,4 @@
-import { spinTimes } from "../src/app/monetization-ui";
+import { reelLayout, spinTimes } from "../src/app/monetization-ui";
 import { beforeAll, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { Economy } from "../src/economy/earnings";
@@ -645,17 +645,33 @@ it("opens crates in parallel, all or nothing", () => {
   });
 });
 
-it("opens fifty crates at once with a different spin time for each", () => {
-  expect(MAX_CRATES).toBe(50);
+it("opens a hundred crates at once with a different spin time for each", () => {
+  expect(MAX_CRATES).toBe(100);
   for (const count of [1, 2, 10, MAX_CRATES]) {
     const times = spinTimes(count);
     expect(times).toHaveLength(count);
     const sorted = [...times].sort((a, b) => a - b);
     for (let i = 1; i < count; i++)
-      expect(sorted[i] - sorted[i - 1]).toBeGreaterThan(0.03);
+      expect(sorted[i] - sorted[i - 1]).toBeGreaterThan(0.015);
     expect(sorted[0]).toBeGreaterThan(4.5);
     expect(sorted[count - 1]).toBeLessThan(9);
   }
+});
+
+it("lands on the real prize, with only some near misses", () => {
+  let seed = 1;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let near = 0;
+  for (let n = 0; n < 2000; n++) {
+    const { tiles, stop } = reelLayout("common", random);
+    expect(tiles[40]).toBe("common");
+    expect(stop).toBeGreaterThan(0);
+    expect(stop).toBeLessThan(1);
+    if (tiles[39] === "legendary" || tiles[41] === "legendary") near++;
+  }
+  expect(near / 2000).toBeGreaterThan(0.15);
+  expect(near / 2000).toBeLessThan(0.25);
+  expect(reelLayout("legendary", random).tiles[40]).toBe("legendary");
 });
 
 it("counts pity across a parallel batch", () => {

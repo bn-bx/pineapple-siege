@@ -29,7 +29,11 @@ A failed build leaves the last successful production deployment live. Fix the bu
 
 ## Current release
 
-`fifty-crates-2026-11-30` raises the parallel crate limit from 10 to 50 and gives each reel in a batch its own randomized spin time (about 4.6 to 8.6 s for 50). The shop adds a quantity slider, and batches over 10 use compact reels in up to five columns. Odds, prizes, wallets and saves are unchanged.
+`hundred-crates-2026-11-30` raises the parallel crate limit from 50 to 100. Crate reels now stop beside a legendary on about one in five losing crates instead of all of them, with random filler tiles and stopping points. This is presentation only: odds, prizes, the epic guarantee, wallets and saves are unchanged.
+
+**Validation.** TypeScript, the production build and the economy suite (36 tests) passed. Headless Chrome at desktop and phone sizes opened 100 crates at about 60 fps with no page errors. The full suite was not run for this release.
+
+Previous release: `fifty-crates-2026-11-30` raises the parallel crate limit from 10 to 50 and gives each reel in a batch its own randomized spin time (about 4.6 to 8.6 s for 50). The shop adds a quantity slider, and batches over 10 use compact reels in up to five columns. Odds, prizes, wallets and saves are unchanged.
 
 **Validation.** TypeScript, the production build and the economy suite (35 tests) passed. Headless Chrome at desktop and phone sizes opened 50 crates with no page errors. The full suite was not run for this release.
 

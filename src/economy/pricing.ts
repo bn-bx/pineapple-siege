@@ -206,7 +206,7 @@ export type GemBundleId = (typeof GEM_BUNDLES)[number]["id"];
 /** Never a multiple of any bundle, so there are always leftover gems. */
 export const CRATE_GEMS = 15;
 /** The most crates that can be opened in parallel. */
-export const MAX_CRATES = 50;
+export const MAX_CRATES = 100;
 
 export type Rarity = "common" | "rare" | "epic" | "legendary";
 /** Drop odds, disclosed in the smallest type the law allows. */
