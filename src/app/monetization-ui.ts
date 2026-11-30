@@ -9,10 +9,12 @@ import {
   DAILY_REWARDS,
   DUST_PER_GEM,
   GEM_BUNDLES,
+  MAX_CRATES,
   PITY_CRATES,
   REVIVE_BUNDLE,
   formatBucks,
   inflate,
+  itemById,
   wasPrice,
   type Rarity,
 } from "../economy/pricing";
@@ -66,7 +68,14 @@ export function bindPremium(premiumHost: PremiumHost) {
       bundles.append(item);
     }
   const crate = $<HTMLButtonElement>("openCrate");
-  if (crate) crate.onclick = () => host?.send({ type: "openCrate" });
+  if (crate)
+    crate.onclick = () => host?.send({ type: "openCrate", count: crateCount });
+  const less = $<HTMLButtonElement>("crateLess");
+  if (less) less.onclick = () => setCrateCount(crateCount - 1);
+  const more = $<HTMLButtonElement>("crateMore");
+  if (more) more.onclick = () => setCrateCount(crateCount + 1);
+  const max = $<HTMLButtonElement>("crateMax");
+  if (max) max.onclick = () => setCrateCount(affordableCrates());
   const dust = $<HTMLButtonElement>("exchangeDust");
   if (dust) dust.onclick = () => host?.send({ type: "exchangeDust" });
   const odds = $("crateOdds");
@@ -109,14 +118,7 @@ export function renderPremium(w: Wallet) {
     button.replaceChildren(was, ` ${formatBucks(price)}`);
     button.disabled = w.balance < price;
   }
-  const crate = $<HTMLButtonElement>("openCrate");
-  if (crate) {
-    crate.disabled = w.gems < CRATE_GEMS;
-    crate.textContent =
-      w.gems < CRATE_GEMS
-        ? `Open crate · 💎 ${CRATE_GEMS} (need ${CRATE_GEMS - w.gems} more!)`
-        : `Open Pineapple Crate · 💎 ${CRATE_GEMS}`;
-  }
+  renderCrates();
   set(
     "cratePity",
     `Epic or better GUARANTEED in ${PITY_CRATES - w.pity} crates! You're so close!`,
@@ -134,9 +136,41 @@ export function renderPremium(w: Wallet) {
   );
 }
 
+/** Crates the player can afford to open together right now. */
+const affordableCrates = () =>
+  Math.min(MAX_CRATES, Math.floor((wallet?.gems ?? 0) / CRATE_GEMS));
+
+/** The quantity picked in the shop. */
+let crateCount = 1;
+function setCrateCount(count: number) {
+  crateCount = Math.max(1, Math.min(MAX_CRATES, count));
+  renderCrates();
+}
+
+function renderCrates() {
+  const gems = wallet?.gems ?? 0,
+    cost = crateCount * CRATE_GEMS;
+  const count = $("crateCount");
+  if (count) count.textContent = `×${crateCount}`;
+  const disable = (id: string, disabled: boolean) => {
+    const button = $<HTMLButtonElement>(id);
+    if (button) button.disabled = disabled;
+  };
+  disable("crateLess", crateCount <= 1);
+  disable("crateMore", crateCount >= MAX_CRATES);
+  disable("crateMax", affordableCrates() < 1);
+  const open = $<HTMLButtonElement>("openCrate");
+  if (!open) return;
+  open.disabled = gems < cost;
+  const what = crateCount === 1 ? "crate" : `${crateCount} crates`;
+  open.textContent =
+    gems < cost
+      ? `Open ${what} · 💎 ${cost} (need ${cost - gems} more!)`
+      : `Open ${crateCount === 1 ? "Pineapple Crate" : `${crateCount} Pineapple Crates`} · 💎 ${cost}`;
+}
+
 /** The crate reel: it always slows down right next to a legendary. */
-export function showCrate(result: CrateResult) {
-  const dialog = modal();
+function crateReel(result: CrateResult, row: number) {
   const tiles = 48,
     landing = 40,
     reel = document.createElement("div");
@@ -147,7 +181,7 @@ export function showCrate(result: CrateResult) {
     if (i === landing) return result.rarity;
     // The near miss: the tile just past the pointer is always legendary.
     if (i === landing + 1 && result.rarity !== "legendary") return "legendary";
-    const r = (i * 7919) % 100;
+    const r = ((i + row * 61) * 7919) % 100;
     return r < 3 ? "legendary" : r < 15 ? "epic" : r < 40 ? "rare" : "common";
   };
   for (let i = 0; i < tiles; i++) {
@@ -159,58 +193,106 @@ export function showCrate(result: CrateResult) {
   const pointer = document.createElement("b");
   pointer.className = "crate-pointer";
   reel.append(strip, pointer);
+  const spin = (seconds: number) => {
+    const tile = strip.children[landing] as HTMLElement;
+    // Stop at the tile's far edge, a hair away from the legendary.
+    const target =
+      tile.offsetLeft + tile.offsetWidth * 0.93 - reel.clientWidth / 2;
+    strip.style.transition = seconds
+      ? `transform ${seconds}s cubic-bezier(0.05, 0.7, 0.1, 1)`
+      : "none";
+    strip.style.transform = `translateX(${-target}px)`;
+  };
+  return { reel, spin };
+}
+
+/** What a crate paid out; `equipped` is false if a later prize replaced it. */
+function prizeText(result: CrateResult, equipped: boolean) {
+  if (result.duplicate)
+    return `${result.label} (duplicate) → ${result.dust} Pineapple Dust`;
+  if (result.bucks) return `${result.label}: ${formatBucks(result.bucks)}`;
+  if (result.dust) return `${result.label} ×${result.dust}`;
+  return `${result.label} unlocked${equipped ? " and equipped" : ""}!`;
+}
+
+/** Spins one reel per opened crate, all at once. */
+export function showCrates(results: CrateResult[]) {
+  if (!results.length) return;
+  const dialog = modal();
+  const many = results.length > 1;
+  dialog.classList.toggle("wide", results.length > 4);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const slotOf = (r: CrateResult) =>
+    r.itemId && !r.duplicate ? itemById(r.itemId)?.slot : undefined;
   const title = document.createElement("h2");
-  title.textContent = "Opening Pineapple Crate…";
-  const prize = document.createElement("p");
-  prize.className = "crate-prize";
+  title.textContent = many
+    ? `Opening ${results.length} Pineapple Crates…`
+    : "Opening Pineapple Crate…";
+  const reels = document.createElement("div");
+  reels.className = many ? "crate-reels many" : "crate-reels";
+  // Each reel stops a beat after the one before it.
+  const rows = results.map((result, i) => {
+    const { reel, spin } = crateReel(result, i);
+    const prize = document.createElement("p");
+    prize.className = "crate-prize";
+    const row = document.createElement("div");
+    row.append(reel, prize);
+    reels.append(row);
+    const seconds = reduced ? 0 : 5.2 + i * 0.15;
+    const slot = slotOf(result);
+    const equipped = !results.slice(i + 1).some((r) => slotOf(r) === slot);
+    const reveal = () => {
+      prize.textContent = prizeText(result, equipped);
+      prize.dataset.rarity = result.rarity;
+    };
+    return { spin, seconds, reveal };
+  });
   const close = document.createElement("button");
   close.type = "button";
-  close.textContent = "Collect";
+  close.textContent = many ? "Collect all" : "Collect";
   close.disabled = true;
   close.onclick = () => dialog.close();
   const again = document.createElement("button");
   again.type = "button";
   again.className = "secondary";
-  again.textContent = `Open another · 💎 ${CRATE_GEMS}`;
   again.disabled = true;
+  // Offers the same batch again, or as much of it as the gems allow.
+  let next = results.length;
+  const offer = () => {
+    again.textContent =
+      next === 1
+        ? `Open another · 💎 ${CRATE_GEMS}`
+        : `Open ${next} more · 💎 ${next * CRATE_GEMS}`;
+  };
+  offer();
   again.onclick = () => {
     dialog.close();
-    host?.send({ type: "openCrate" });
+    host?.send({ type: "openCrate", count: next });
   };
-  dialog.replaceChildren(title, reel, prize, close, again);
+  dialog.replaceChildren(title, reels, close, again);
   dialog.showModal();
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   requestAnimationFrame(() => {
-    const tile = strip.children[landing] as HTMLElement;
-    // Stop at the tile's far edge, a hair away from the legendary.
-    const target =
-      tile.offsetLeft + tile.offsetWidth * 0.93 - reel.clientWidth / 2;
-    strip.style.transition = reduced
-      ? "none"
-      : "transform 5.2s cubic-bezier(0.05, 0.7, 0.1, 1)";
-    strip.style.transform = `translateX(${-target}px)`;
+    for (const row of rows) row.spin(row.seconds);
   });
+  const delay = (seconds: number) => (reduced ? 200 : seconds * 1000 + 200);
+  for (const row of rows) setTimeout(row.reveal, delay(row.seconds));
   setTimeout(
     () => {
+      const order: Rarity[] = ["common", "rare", "epic", "legendary"];
+      const best = order[Math.max(...results.map((r) => order.indexOf(r.rarity)))];
       title.textContent =
-        result.rarity === "legendary"
+        best === "legendary"
           ? "✨ LEGENDARY! ✨"
-          : result.rarity === "common"
+          : best === "common"
             ? "So close!"
-            : `${RARITY_NAMES[result.rarity]}!`;
-      prize.textContent = result.duplicate
-        ? `${result.label} (duplicate) → ${result.dust} Pineapple Dust`
-        : result.bucks
-          ? `${result.label}: ${formatBucks(result.bucks)}`
-          : result.dust
-            ? `${result.label} ×${result.dust}`
-            : `${result.label} unlocked and equipped!`;
-      prize.dataset.rarity = result.rarity;
+            : `${RARITY_NAMES[best]}!`;
       close.disabled = false;
-      again.disabled = (wallet?.gems ?? 0) < CRATE_GEMS;
-      if (again.disabled) again.textContent = "Out of gems? Get more in the Shop!";
+      next = Math.min(results.length, affordableCrates());
+      again.disabled = next < 1;
+      if (next < 1) again.textContent = "Out of gems? Get more in the Shop!";
+      else offer();
     },
-    reduced ? 200 : 5400,
+    delay(rows[rows.length - 1].seconds),
   );
 }
 
@@ -283,5 +365,6 @@ function modal() {
     document.body.append(dialog);
   }
   if (dialog.open) dialog.close();
+  dialog.classList.remove("wide");
   return dialog;
 }

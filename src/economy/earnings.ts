@@ -22,6 +22,7 @@ import {
   DAILY_REWARDS,
   DUPLICATE_DUST,
   DUST_PER_GEM,
+  MAX_CRATES,
   GEM_BUNDLES,
   PITY_CRATES,
   REVIVE_BUNDLE,
@@ -301,9 +302,25 @@ export class Economy {
   }
   /** Opens a Pineapple Crate for gems; `random` returns values in [0, 1). */
   openCrate(random: () => number = Math.random): CrateResult | undefined {
+    return this.openCrates(1, random)?.[0];
+  }
+  /** Opens several crates at once: all of them, or none if unaffordable. */
+  openCrates(
+    count: number,
+    random: () => number = Math.random,
+  ): CrateResult[] | undefined {
+    if (!Number.isInteger(count) || count < 1 || count > MAX_CRATES)
+      return undefined;
+    if (this.wallet.gems < CRATE_GEMS * count) return undefined;
+    this.wallet.gems -= CRATE_GEMS * count;
+    const results = Array.from({ length: count }, () => this.rollCrate(random));
+    this.flush();
+    this.emit({ type: "crate", results });
+    return results;
+  }
+  /** Rolls one paid-for crate and puts the prize in the wallet. */
+  private rollCrate(random: () => number): CrateResult {
     const w = this.wallet;
-    if (w.gems < CRATE_GEMS) return undefined;
-    w.gems -= CRATE_GEMS;
     w.crates++;
     w.pity++;
     let roll = random(),
@@ -346,8 +363,6 @@ export class Economy {
         result = { rarity, label: item.name, itemId: id };
       }
     }
-    this.flush();
-    this.emit({ type: "crate", result });
     return result;
   }
   /** The Dust Exchange: a whole gem for a mere thousand dust. */

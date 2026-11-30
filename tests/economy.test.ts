@@ -8,6 +8,7 @@ import {
   CRATE_GEMS,
   DUST_PER_GEM,
   GEM_BUNDLES,
+  MAX_CRATES,
   PITY_CRATES,
   REVIVE_BUNDLE,
   inflate,
@@ -611,6 +612,50 @@ it("rolls crates by the published odds, with dust for duplicates and pity", () =
   expect(economy.wallet.pity).toBe(0);
   const broke = new Economy(world, new Set(), wallet(0), () => {});
   expect(broke.openCrate()).toBeUndefined();
+});
+
+it("opens crates in parallel, all or nothing", () => {
+  const messages: WorkerMessage[] = [];
+  const economy = new Economy(
+    world,
+    new Set(),
+    { ...wallet(0), gems: CRATE_GEMS * (MAX_CRATES + 2) },
+    (m) => messages.push(m),
+  );
+  for (const bad of [0, -1, 1.5, NaN, MAX_CRATES + 1])
+    expect(economy.openCrates(bad)).toBeUndefined();
+  const results = economy.openCrates(MAX_CRATES, () => 0)!;
+  expect(results).toHaveLength(MAX_CRATES);
+  // A repeat inside the same batch is already a duplicate.
+  expect(results[0].duplicate).toBeUndefined();
+  expect(results.slice(1).every((r) => r.duplicate)).toBe(true);
+  expect(economy.wallet).toMatchObject({
+    gems: CRATE_GEMS * 2,
+    crates: MAX_CRATES,
+  });
+  expect(messages.filter((m) => m.type === "crate")).toEqual([
+    { type: "crate", results },
+  ]);
+  // Three are unaffordable, so none open and nothing is charged.
+  expect(economy.openCrates(3)).toBeUndefined();
+  expect(economy.wallet).toMatchObject({
+    gems: CRATE_GEMS * 2,
+    crates: MAX_CRATES,
+  });
+});
+
+it("counts pity across a parallel batch", () => {
+  const economy = new Economy(
+    world,
+    new Set(),
+    { ...wallet(0), gems: CRATE_GEMS * 10, pity: PITY_CRATES - 3 },
+    () => {},
+  );
+  const results = economy.openCrates(5, () => 0.99)!;
+  expect(results.map((r) => r.rarity)).toEqual([
+    "common", "common", "epic", "common", "common",
+  ]);
+  expect(economy.wallet.pity).toBe(2);
 });
 
 it("exchanges a thousand dust for one gem", () => {

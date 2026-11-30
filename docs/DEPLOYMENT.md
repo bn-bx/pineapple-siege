@@ -29,7 +29,11 @@ A failed build leaves the last successful production deployment live. Fix the bu
 
 ## Current release
 
-`christmas-look-2026-11-24` adds a Christmas look, on by default. Settings → World → Christmas offers On, On with Santa's sleigh (in place of the jet), or Off; changing it reloads the page.
+`parallel-crates-2026-11-30` lets players open up to 10 Pineapple Crates at once. The shop has a quantity picker with a Max button, and one reel per crate spins together in a single popup. A batch is all or nothing: if the gems do not cover every crate, none open and nothing is charged. Odds, prizes and the epic guarantee are unchanged and apply crate by crate. Wallets, saves and world generation are unchanged.
+
+**Validation.** TypeScript and the production build passed. The full suite passed 731 of 733 tests; the only failures are the two pre-existing island-hash tests in `tests/island-overhaul.test.ts`, which fail identically without this change. Headless Chrome at desktop and phone sizes opened batches of three and ten with no page errors.
+
+Previous release: `christmas-look-2026-11-24` adds a Christmas look, on by default. Settings → World → Christmas offers On, On with Santa's sleigh (in place of the jet), or Off; changing it reloads the page.
 
 - **World.** Snow lies on upward-facing ground, roofs, tree crowns and rocks, near and distant alike, leaving craters, beaches and roads bare. Fires melt it locally, and a nuke melts a wide patch that snows back over after about 100 s. Snow falls around the camera, the sun stays low, rivers run slow and icy, lakes freeze, ice floes drift offshore, and an aurora shows at night.
 - **Decorations.** Roof eaves carry coloured lights at night that chase during the space-laser show. The largest town has a lit tree with carolers, villages have snowmen, the toilet portal has a wreath and bow, the Pineapple God wears a Santa hat beside a giant candy cane, and hell has a naughty-list banner. Blasts topple or shatter them until reload.

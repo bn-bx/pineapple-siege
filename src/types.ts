@@ -627,7 +627,7 @@ export type GameCommand =
     }
   | { type: "gadget" }
   | { type: "buyGems"; id: import("./economy/pricing").GemBundleId }
-  | { type: "openCrate" }
+  | { type: "openCrate"; count: number }
   | { type: "exchangeDust" }
   | { type: "daily"; day: number }
   | { type: "revive" }
@@ -666,7 +666,7 @@ export interface ContactSound {
 export type WorkerMessage =
   | { type: "earn"; amount: number; label: string; p?: Vec3 }
   | { type: "wallet"; wallet: Wallet }
-  | { type: "crate"; result: import("./economy/earnings").CrateResult }
+  | { type: "crate"; results: import("./economy/earnings").CrateResult[] }
   | { type: "daily"; count: number; bucks: number; gems: number }
   /** Golden pineapple positions and the indices already collected. */
   | { type: "gold"; points: Vec3[]; collected: number[] }

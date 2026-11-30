@@ -2354,6 +2354,24 @@ body[data-hud-theme="ice"] #flightHUD > * {
   width: 100%;
   margin-bottom: 8px;
 }
+.crate-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+#overlay .crate-box .crate-count button {
+  flex: none;
+  width: auto;
+  min-width: 40px;
+  margin: 0;
+}
+.crate-count output {
+  flex: 1;
+  color: var(--menu-ink);
+  font-weight: 700;
+  text-align: center;
+}
 .crate-pity {
   color: #ffb347 !important;
 }
@@ -2428,6 +2446,35 @@ body[data-hud-theme="ice"] #flightHUD > * {
   width: 3px;
   background: #fff;
   box-shadow: 0 0 10px #fff;
+}
+.crate-reels.many {
+  display: grid;
+  gap: 8px 14px;
+}
+.crate-reels.many .crate-reel {
+  height: 52px;
+}
+.crate-reels.many .crate-strip .tile {
+  width: 40px;
+  height: 40px;
+  font-size: 20px;
+}
+.crate-reels.many .crate-prize {
+  min-height: 1.4em;
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.crate-reels > div {
+  min-width: 0;
+}
+.premium-modal.wide {
+  width: min(860px, calc(100vw - 32px));
+  max-width: none;
+}
+@media (min-width: 700px) {
+  .premium-modal.wide .crate-reels.many {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 .crate-prize {
   margin: 16px 0 8px;

@@ -39,7 +39,7 @@ import * as settings from "./settings";
 import { bindMenu } from "./menu";
 import { loadWallet, storeWallet } from "../economy/wallet";
 import { bindShop, noteSpend, renderWallet, showEarning } from "./wallet-ui";
-import { bindPremium, showCrate, showDaily, today } from "./monetization-ui";
+import { bindPremium, showCrates, showDaily, today } from "./monetization-ui";
 const menu = bindMenu(() => snapshot?.plane);
 bindShop({ send: (command) => send(command), waypoint: () => menu.waypoint() });
 bindPremium({ send: (command) => send(command), respawn: () => respawn() });
@@ -537,7 +537,7 @@ async function handle(message: WorkerMessage) {
       renderWallet(message.wallet);
       break;
     case "crate":
-      showCrate(message.result);
+      showCrates(message.results);
       break;
     case "daily":
       showDaily(message.count, message.bucks, message.gems);

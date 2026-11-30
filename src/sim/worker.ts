@@ -216,7 +216,7 @@ self.onmessage = async (event: MessageEvent<GameCommand>) => {
         publish(paused);
         break;
       case "openCrate":
-        sim.economy?.openCrate();
+        sim.economy?.openCrates(m.count);
         publish(paused);
         break;
       case "exchangeDust":
