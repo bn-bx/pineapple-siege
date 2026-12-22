@@ -12,9 +12,6 @@ import {
   WEAPONS,
 } from "../config";
 import { frameStats } from "../frame-stats";
-import { AMMO_COST, comboMultiplier, formatBucks } from "../economy/pricing";
-import type { Contract } from "../economy/contracts";
-import { updateFlashSale } from "./monetization-ui";
 import { GameRenderer } from "../render/renderer";
 import { SessionState } from "../session-state";
 import type { Preferences, SimulationSnapshot, WorldData } from "../types";
@@ -119,47 +116,13 @@ export function updateHUD(ctx: HudContext, now: number): void {
             ? `GRAVITY BOMB · ${GRAVITY_BOMB.radius.toLocaleString("en-US")} M`
             : "PINEAPPLE CANNON";
     const cooldown = snapshot.cooldowns[snapshot.weapon];
-    const economy = snapshot.economy;
-    const cost = economy?.costs[snapshot.weapon] ?? AMMO_COST[snapshot.weapon];
-    const broke = !!economy && economy.balance < cost;
-    ctx.$("wallet").hidden = !economy;
-    if (economy) {
-      ctx.$("walletBalance").textContent = formatBucks(economy.balance);
-      const combo = ctx.$("walletCombo");
-      combo.hidden = economy.combo < 2;
-      combo.textContent = `COMBO ×${comboMultiplier(economy.combo)}`;
-      ctx.$("walletGold").textContent = economy.gold.total
-        ? `Golden pineapples ${economy.gold.collected}/${economy.gold.total}`
-        : "";
-      renderContracts(economy.contracts);
-      const gadget = economy.gadget;
-      ctx.$("walletGadget").textContent = gadget
-        ? `G · ${gadget.name} · ${
-            gadget.cooldown > 0.05
-              ? `${gadget.cooldown.toFixed(1)} s`
-              : economy.balance < gadget.use
-                ? `need ${formatBucks(gadget.use)}`
-                : formatBucks(gadget.use)
-          }`
-        : "";
-    }
-    if (economy)
-      updateFlashSale(
-        p.crashed > 0 && !p.falling,
-        economy.balance,
-        economy.lifetime,
-      );
-    ctx.$("ammo").textContent = !economy ? "∞" : cost ? formatBucks(cost) : "FREE";
-    ctx.$("ammo").classList.toggle("broke", broke);
     const strike =
       snapshot.weapon === "laser"
         ? (snapshot.lasers.find((l) => l.phase === "burning") ??
           snapshot.lasers.find((l) => l.phase === "charging") ??
           snapshot.lasers[0])
         : undefined;
-    ctx.$("weaponStatus").textContent = broke && !strike
-      ? `NEED ${formatBucks(cost)} · HAVE ${formatBucks(economy!.balance)}`
-      : strike
+    ctx.$("weaponStatus").textContent = strike
       ? (strike.phase === "charging"
           ? `CHARGING · ${Math.max(0, LASER.charge - strike.age).toFixed(1)} S`
           : strike.phase === "burning"
@@ -246,31 +209,3 @@ export function updateHUD(ctx: HudContext, now: number): void {
   }
 }
 
-let contractsShown = "";
-/** Lists active contracts on the HUD and in the Shop, rebuilding only on change. */
-function renderContracts(contracts: Contract[]) {
-  const key = JSON.stringify(contracts);
-  if (key === contractsShown) return;
-  contractsShown = key;
-  const hud = document.getElementById("walletContracts");
-  const shop = document.getElementById("shopContracts");
-  const line = (c: Contract, detailed: boolean) => {
-    const item = document.createElement("li");
-    const text = document.createElement("span");
-    text.textContent =
-      c.goal > 1 && c.kind !== "combo"
-        ? `${c.text} · ${c.progress}/${c.goal}`
-        : c.text;
-    const reward = document.createElement("strong");
-    reward.textContent = formatBucks(c.reward);
-    item.append(text, reward);
-    if (detailed && c.goal > 1 && c.kind !== "combo") {
-      const bar = document.createElement("i");
-      bar.style.width = `${(100 * c.progress) / c.goal}%`;
-      item.append(bar);
-    }
-    return item;
-  };
-  hud?.replaceChildren(...contracts.map((c) => line(c, true)));
-  shop?.replaceChildren(...contracts.map((c) => line(c, false)));
-}

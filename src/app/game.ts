@@ -37,36 +37,13 @@ import * as island_coordinator from "./island-coordinator";
 import * as save_coordinator from "./save-coordinator";
 import * as settings from "./settings";
 import { bindMenu } from "./menu";
-import { loadWallet, storeWallet } from "../economy/wallet";
-import {
-  bindShop,
-  noteSpend,
-  renderWallet,
-  setMarketPrices,
-  showEarning,
-} from "./wallet-ui";
-import { bindPremium, showCrates, showDaily, today } from "./monetization-ui";
-import { history } from "./market-chart";
-import * as marketUI from "./market-ui";
-import * as marketHUD from "./market-hud";
-let marketOpened = false;
-const menu = bindMenu(
-  () => snapshot?.plane,
-  () => {
-    marketUI.paint();
-    if (!marketOpened) audio.market("bell");
-    marketOpened = true;
-  },
-);
-marketUI.bindMarket({ send: (command) => send(command) });
-marketHUD.bindTracker({
-  send: (command) => send(command),
-  alive: () => session.active && (snapshot?.plane.crashed ?? 0) <= 0,
-});
-bindShop({ send: (command) => send(command), waypoint: () => menu.waypoint() });
-bindPremium({ send: (command) => send(command), respawn: () => respawn() });
-renderWallet(loadWallet());
-marketUI.setMarketWallet(loadWallet());
+// The old economy is gone: drop every player's saved wallet, island progress
+// and market preferences. Storage can be blocked; then there is nothing to drop.
+for (const key of ["siege-wallet-v1", "siege-market-ui-v1"])
+  try {
+    localStorage.removeItem(key);
+  } catch {}
+const menu = bindMenu(() => snapshot?.plane);
 const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("world"),
@@ -554,38 +531,6 @@ async function handle(message: WorkerMessage) {
     case "contactSound":
       audio.contact(message);
       break;
-    case "wallet":
-      storeWallet(message.wallet);
-      view?.setCosmetics(message.wallet.equipped);
-      renderWallet(message.wallet);
-      marketUI.setMarketWallet(message.wallet);
-      break;
-    case "market":
-      history.add(message.report);
-      setMarketPrices(message.report);
-      marketUI.receiveMarket(message.report);
-      marketHUD.receiveTracker(message.report);
-      break;
-    case "marketNotice":
-      marketUI.showMarketMessage(message.text);
-      marketHUD.trackerNotice(message.text);
-      if (message.kind !== "reject" && message.kind !== "info")
-        audio.market(message.kind);
-      break;
-    case "crate":
-      showCrates(message.results);
-      break;
-    case "daily":
-      showDaily(message.count, message.bucks, message.gems);
-      break;
-    case "gold":
-      view.goldenPineapples.set(message.points, message.collected);
-      break;
-    case "earn":
-      showEarning(message.amount, message.label);
-      if (message.amount < 0) noteSpend(message.label, -message.amount);
-      else audio.coin(message.amount);
-      break;
     case "settlementEvent":
       audio.settlement(message.p, message.kind);
       break;
@@ -627,7 +572,6 @@ async function handle(message: WorkerMessage) {
       send({ type: "nukeYield", value: nukeYield });
       send({ type: "holdTime", hold: !!extras.holdTime });
       send({ type: "monsterCount", value: monsterCount });
-      send({ type: "daily", day: today() });
       view.effects.fragments.setLimit(COSMETIC_LIMITS[destruction.cosmetics]);
       enterButton.disabled = false;
       $<HTMLButtonElement>("defaultSettings").disabled = false;

@@ -89,19 +89,6 @@ import { StaticBlockerIndex } from "./static-blockers";
 import { Terrain } from "./terrain";
 import { GravityBombs, gravityRadius, gravityVelocity } from "./gravity-bombs";
 import { WeaponDriver } from "./weapon-driver";
-import { Economy } from "../economy/earnings";
-import type { Wallet } from "../economy/wallet";
-import {
-  AIRSTRIKE_BLASTS,
-  CLUSTER_SHELLS,
-  DECOY_SECONDS,
-  REVIVE_BUNDLE,
-  SHIELD_SERVICE_SECONDS,
-  WAVE_SIZE,
-  type ItemSlot,
-  type ServiceId,
-  type UpgradeId,
-} from "../economy/pricing";
 const vec = (p: Vec3) => ({ x: p[0], y: p[1], z: p[2] });
 const identity = { x: 0, y: 0, z: 0, w: 1 };
 // Membership in the upper 16 bits, permitted partners in the lower 16 bits.
@@ -125,155 +112,6 @@ interface Shot {
 }
 export class Simulation {
   readonly gravityBombs: GravityBombs;
-  /** Pineapple bucks; absent means every weapon fires for free. */
-  economy?: Economy;
-  setWallet(wallet: Wallet | undefined) {
-    this.economy = wallet
-      ? new Economy(this.world, this.removed, wallet, this.emit)
-      : undefined;
-    this.economy?.flush();
-    this.economy?.announceGold();
-  }
-  /** A dropped decoy pineapple that monsters chase instead of the player. */
-  decoy?: { p: Vec3; t: number };
-  /** Pending airstrike blasts, each detonating when its timer runs out. */
-  private airstrike: { p: Vec3; t: number }[] = [];
-  /** Uses the equipped gadget if it is ready and affordable. */
-  useGadget() {
-    const p = this.plane;
-    if (!this.economy || p.crashed > 0 || p.falling) return false;
-    const item = this.economy.useGadget();
-    if (!item) return false;
-    const speed = Math.hypot(...p.v);
-    const forward: Vec3 =
-      p.mode === "ground"
-        ? this.aimDirection()
-        : speed > 1
-          ? [p.v[0] / speed, p.v[1] / speed, p.v[2] / speed]
-          : [Math.sin(p.yaw), 0, Math.cos(p.yaw)];
-    if (item.id === "gadget-cluster") {
-      const launch = WEAPONS.cannon.launchSpeed * 0.7 + speed;
-      for (let i = 0; i < CLUSTER_SHELLS; i++) {
-        const spread = (i - (CLUSTER_SHELLS - 1) / 2) * 0.07,
-          c = Math.cos(spread),
-          sn = Math.sin(spread),
-          dir: Vec3 = [
-            forward[0] * c + forward[2] * sn,
-            forward[1] - 0.04 * (i % 2),
-            -forward[0] * sn + forward[2] * c,
-          ];
-        this.projectiles.push({
-          id: this.nextShot++,
-          weapon: "cannon",
-          yield: this.nukeYield,
-          p: p.p.map((v, k) => v + dir[k] * 14) as Vec3,
-          v: dir.map((v) => v * launch) as Vec3,
-          age: 0,
-        });
-      }
-      this.shots++;
-    } else if (item.id === "gadget-airstrike") {
-      const flat = Math.hypot(forward[0], forward[2]) || 1;
-      for (let i = 0; i < AIRSTRIKE_BLASTS; i++) {
-        const d = 150 + i * 40,
-          x = p.p[0] + (forward[0] / flat) * d,
-          z = p.p[2] + (forward[2] / flat) * d;
-        if (x < 0 || z < 0 || x > CONFIG.worldSize || z > CONFIG.worldSize)
-          break;
-        this.airstrike.push({ p: [x, 0, z], t: 0.6 + i * 0.12 });
-      }
-    } else if (item.id === "gadget-decoy") {
-      const x = clamp(p.p[0], 0, CONFIG.worldSize),
-        z = clamp(p.p[2], 0, CONFIG.worldSize);
-      this.decoy = {
-        p: [x, this.terrain.sample(x, z) + 2, z],
-        t: DECOY_SECONDS,
-      };
-    }
-    this.bump();
-    return true;
-  }
-  private stepGadgets(dt: number) {
-    if (this.decoy && (this.decoy.t -= dt) <= 0) this.decoy = undefined;
-    for (let i = this.airstrike.length - 1; i >= 0; i--) {
-      const a = this.airstrike[i];
-      if ((a.t -= dt) > 0) continue;
-      this.airstrike.splice(i, 1);
-      this.explode(
-        [a.p[0], this.terrain.sample(a.p[0], a.p[2]) + 1, a.p[2]],
-        1.8,
-      );
-    }
-  }
-  /** An owned upgrade's stat multiplier; 1 without a wallet. */
-  upgrade(id: UpgradeId) {
-    return this.economy?.bonus(id) ?? 1;
-  }
-  buyUpgrade(id: UpgradeId) {
-    return this.economy?.buyUpgrade(id) ?? false;
-  }
-  /** Shield seconds granted at the next respawn by a paid revive bundle. */
-  private reviveShield = 0;
-  /** Pays for the death-screen revive bundle; only while wrecked. */
-  buyRevive() {
-    if (!this.economy || this.plane.crashed <= 0 || this.reviveShield) return false;
-    if (!this.economy.payRevive()) return false;
-    this.reviveShield = REVIVE_BUNDLE.shield;
-    return true;
-  }
-  /** Applies a paid revive's shield after the respawn it bought. */
-  applyRevive() {
-    if (!this.reviveShield || this.plane.crashed > 0) return;
-    this.plane.shield = Math.max(this.plane.shield ?? 0, this.reviveShield);
-    this.reviveShield = 0;
-  }
-  buyItem(id: string) {
-    return this.economy?.buyItem(id) ?? false;
-  }
-  equip(slot: ItemSlot, id?: string) {
-    return this.economy?.equip(slot, id) ?? false;
-  }
-  /** Charges for and applies a service; nothing is charged if it can't apply. */
-  buyService(id: ServiceId, to?: [number, number]) {
-    if (!this.economy) return false;
-    const p = this.plane;
-    const alive = p.crashed <= 0 && !p.falling;
-    const travel =
-      to &&
-      to.every(Number.isFinite) &&
-      this.world.realm !== "hell" &&
-      p.mode !== "ground";
-    const ready =
-      id === "repair"
-        ? alive && (p.health ?? VEHICLE.maxHealth) < VEHICLE.maxHealth
-        : id === "shield"
-          ? alive
-          : id === "travel"
-            ? alive && !!travel
-            : id === "bailout" || this.monsters.revivable() > 0;
-    if (!ready || !this.economy.payService(id)) return false;
-    if (id === "repair") {
-      p.health = VEHICLE.maxHealth;
-      p.hurtAge = 0;
-    } else if (id === "shield")
-      p.shield = Math.max(
-        p.shield ?? 0,
-        SHIELD_SERVICE_SECONDS + (this.economy.market.perk("CSTL") ? 10 : 0),
-      );
-    else if (id === "travel") {
-      const x = clamp(to![0], 200, CONFIG.worldSize - 200),
-        z = clamp(to![1], 200, CONFIG.worldSize - 200);
-      p.p = [x, Math.max(this.terrain.sample(x, z), 0) + 300, z];
-      p.v = [Math.sin(p.yaw) * p.speed, 0, Math.cos(p.yaw) * p.speed];
-      p.pitch = 0;
-      this.portalGrace = 2;
-    } else if (id === "wave") {
-      this.monsters.revive(WAVE_SIZE);
-      this.civilians.rebaseline(this.monsters.active());
-    }
-    this.bump();
-    return true;
-  }
   private maxEntityExtent = 0;
   private weaponDriver?: WeaponDriver;
   private destructionDriver?: DestructionDriver;
@@ -299,9 +137,6 @@ export class Simulation {
         sim.cooldowns = value;
       },
       dropGravityBomb: (plane) => sim.gravityBombs.drop(plane),
-      canAfford: (weapon) => sim.economy?.canAfford(weapon) ?? true,
-      upgrade: (id) => sim.upgrade(id),
-      charge: (weapon) => sim.economy?.charge(weapon),
       groundLaunch: (weapon) => sim.groundLaunch(weapon),
       laserAim: (...args) => sim.laserAim(...args),
       startLaser: (...args) => sim.startLaser(...args),
@@ -1024,12 +859,10 @@ export class Simulation {
     this.bump();
     const site = this.world.sites.find((s) => s.kind === "pineapple-god");
     if (site) this.emit({ type: "statueRage", p: [...site.p] });
-    this.economy?.statueEnraged(site ? [...site.p] : undefined);
   }
   private removeEntity(e: Entity) {
     if (this.removed.has(e.id)) return;
     const role = statueRole(e, this.world);
-    this.economy?.entityRemoved(e, role);
     if (role === "figure" || role === "eye") this.enrageStatue();
     this.monsters.navigationRevision++;
     this.removed.add(e.id);
@@ -2320,10 +2153,10 @@ export class Simulation {
     p.speed = lerp(
       p.speed,
       this.input.boost
-        ? CONFIG.boostSpeed * this.upgrade("afterburner")
+        ? CONFIG.boostSpeed
         : lerp(
             CONFIG.minSpeed,
-            CONFIG.maxSpeed * this.upgrade("engine"),
+            CONFIG.maxSpeed,
             this.throttle,
           ),
       1 - Math.exp(-dt * 2),
@@ -2496,7 +2329,6 @@ export class Simulation {
     laserColumn = false,
   ) {
     for (const f of this.flies.damage(p, radius, amount, laserColumn)) {
-      if (f.defeated) this.economy?.defeated("fly", [...f.p]);
       this.bump();
       this.emit({
         type: "monsterEvent",
@@ -2511,12 +2343,6 @@ export class Simulation {
       : this.monsters.blast(p, radius, amount)) {
       if (m.defeated) {
         this.monsterRagdolls.start(m, p);
-        this.economy?.defeated(
-          "monster",
-          [...m.p],
-          this.monsters.enraged,
-          this.plane.mode === "ground",
-        );
       }
       this.bump();
       this.emit({
@@ -2704,7 +2530,6 @@ export class Simulation {
   private hurt(amount: number, at: Vec3, airborne = true, discrete = true) {
     const p = this.plane;
     if (p.crashed > 0 || amount <= 0) return false;
-    amount *= Math.max(0.1, 2 - this.upgrade("armor"));
     if (discrete) {
       if (this.hitGrace > 0) return false;
       this.hitGrace = VEHICLE.hitGrace;
@@ -3512,12 +3337,6 @@ export class Simulation {
             continue;
           if (m.defeated) {
             this.monsterRagdolls.start(m, m.p);
-            this.economy?.defeated(
-          "monster",
-          [...m.p],
-          this.monsters.enraged,
-          this.plane.mode === "ground",
-        );
           }
           this.bump();
           this.emit({
@@ -3530,7 +3349,6 @@ export class Simulation {
           (f) => touches(f.p, [21, 12, 21]),
           1,
         )) {
-          if (f.defeated) this.economy?.defeated("fly", [...f.p]);
           this.bump();
           this.emit({
             type: "monsterEvent",
@@ -3674,10 +3492,7 @@ export class Simulation {
       p[2] > CONFIG.worldSize
     )
       return;
-    const profile = laserProfile(this.destruction),
-      lens = this.upgrade("laserSize");
-    profile.radius *= lens;
-    profile.beamRadius *= lens;
+    const profile = laserProfile(this.destruction);
     this.lasers.push({
       id: this.nextShot++,
       profile,
@@ -4026,18 +3841,15 @@ export class Simulation {
       this.civilians.sweep(previousPlanePosition, this.plane.p, [4, 2, 4]);
     this.stageMS.flight = performance.now() - stepStarted;
     const monstersStarted = performance.now();
-    // A decoy pulls every monster toward it; its blows land on the decoy.
-    const decoy = this.decoy?.p;
-    const struck =
-      this.monsters.step(
-        dt,
-        decoy ?? this.plane.p,
-        !decoy && this.plane.crashed > 0,
-        this.blockedMonster,
-        discoActive(this.lasers),
-        decoy ? [0, 0, 0] : this.plane.v,
-        decoy ?? (wasCrashed ? this.plane.p : previousPlanePosition),
-      ) && !decoy;
+    const struck = this.monsters.step(
+      dt,
+      this.plane.p,
+      this.plane.crashed > 0,
+      this.blockedMonster,
+      discoActive(this.lasers),
+      this.plane.v,
+      wasCrashed ? this.plane.p : previousPlanePosition,
+    );
     this.stageMS.monsters = performance.now() - monstersStarted;
     for (const p of this.monsters.throws)
       this.emit({
@@ -4056,12 +3868,6 @@ export class Simulation {
         const m = bodyHit.monster;
         this.monsters.damage(m, m.health);
         this.monsterRagdolls.start(m, previousPlanePosition);
-        this.economy?.defeated(
-          "monster",
-          [...m.p],
-          this.monsters.enraged,
-          this.plane.mode === "ground",
-        );
         this.bump();
         this.emit({
           type: "monsterEvent",
@@ -4104,23 +3910,6 @@ export class Simulation {
     const projectilesStarted = performance.now();
     this.prepareWeapons();
     this.weaponDriver!.update(dt);
-    this.stepGadgets(dt);
-    if (this.economy) {
-      if (this.plane.crashed <= 0) this.economy.collect(this.plane.p);
-      this.economy.step(dt);
-      const p = this.plane;
-      if (
-        this.tick % 300 === 0 &&
-        p.crashed <= 0 &&
-        (p.hurtAge ?? Infinity) > 10 &&
-        (p.health ?? VEHICLE.maxHealth) < VEHICLE.maxHealth &&
-        this.economy.market.perk("GRUB")
-      )
-        p.health = Math.min(
-          VEHICLE.maxHealth,
-          (p.health ?? VEHICLE.maxHealth) + VEHICLE.maxHealth * 0.01,
-        );
-    }
     this.stageMS.projectiles = performance.now() - projectilesStarted;
     const destructionStarted = performance.now();
     const laserMS = this.processLaserWork(1);
@@ -4240,10 +4029,6 @@ export class Simulation {
       terrainHeightJournalDataBytes += journal.terrain.byteLength;
     return {
       type: "snapshot",
-      economy: this.economy && {
-        ...this.economy.view(),
-        decoy: this.decoy && [...this.decoy.p],
-      },
       statueReaction: { ...this.statueReaction },
       statueRageNoticeRemaining: this.statueRageNoticeRemaining,
       population: civilianPopulation(this.civilians.states),

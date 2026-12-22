@@ -1,6 +1,4 @@
-import { GoldenPineapples } from "./golden-pineapple";
-import { applyCosmetics } from "./cosmetics";
-import type { ItemSlot } from "../economy/pricing";
+import { applyChristmasTheme } from "./christmas-theme";
 import { CrashWreckView } from "./crash-wreck";
 import { TruckWreckView } from "./truck-wreck";
 import { GrassField, grassRadius } from "./grass-field";
@@ -52,7 +50,6 @@ import {
   fractureMaterials,
   makeFlyingPineapple,
   makeJet,
-  makePineapple,
   pineGeometry,
   roofFragmentGeometry,
   roofGeometry,
@@ -163,16 +160,6 @@ export class GameRenderer {
   private smoke = new SmokePuffs();
   private concrete = new ConcretePour();
   private shieldBubble = new ShieldBubble();
-  /** Collectible golden pineapples (pineapple bucks). */
-  readonly goldenPineapples = new GoldenPineapples();
-  /** The Decoy Pineapple gadget, shown while monsters chase it. */
-  private decoy = makePineapple(22);
-  private equipped: Partial<Record<ItemSlot, string>> = {};
-  /** Applies bought paint, flames, blasts, clouds and HUD theme. */
-  setCosmetics(equipped: Partial<Record<ItemSlot, string>>) {
-    this.equipped = { ...equipped };
-    applyCosmetics({ jet: this.jet, truck: this.truck?.group }, this.equipped);
-  }
   private shieldCenter = new THREE.Vector3();
   private chuteTip = new THREE.Vector3();
   private chuteDirection = new THREE.Vector3();
@@ -522,17 +509,12 @@ export class GameRenderer {
       this.truckWreck.group,
       this.aircraftFire.group,
     );
-    this.scene.add(
-      this.shieldBubble.mesh,
-      this.goldenPineapples.group,
-      this.decoy,
-    );
-    this.decoy.visible = false;
+    this.scene.add(this.shieldBubble.mesh);
     if (christmas()) {
       this.christmas = new ChristmasView(world, this.terrain, this.jet);
       this.scene.add(this.christmas.group);
     }
-    applyCosmetics({ jet: this.jet, truck: this.truck?.group }, this.equipped);
+    applyChristmasTheme(this.truck?.group);
     if (this.truck)
       this.scene.add(
         this.truck.group,
@@ -2113,17 +2095,6 @@ export class GameRenderer {
       this.elapsed,
       step,
     );
-    this.goldenPineapples.update(this.elapsed);
-    const decoy = snap.economy?.decoy;
-    this.decoy.visible = !!decoy;
-    if (decoy) {
-      this.decoy.position.set(
-        decoy[0],
-        decoy[1] + 6 + Math.abs(Math.sin(this.elapsed * 5)) * 4,
-        decoy[2],
-      );
-      this.decoy.rotation.y = this.elapsed * 3;
-    }
     this.aircraftFire.update(!!p.falling, position, rotation, snap.time);
     this.burningAircraft = p.falling
       ? this.burningAircraftPosition.copy(position)

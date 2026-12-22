@@ -23,8 +23,6 @@ The production application in `dist/` needs no backend or external asset service
 
 ## Play
 
-The Market tab is a simulated stock exchange played with in-game pineapple bucks. Eight stocks react to what you destroy, kill, collect and fire. You can buy, sell and short, set stops, targets and alerts, and follow charts, news, a rival fund and crash phases. Prices also move while paused, but not while the game is closed.
-
 | Input         | Action                                     |
 | ------------- | ------------------------------------------ |
 | Mouse / A, D  | Steer                                      |
@@ -35,8 +33,6 @@ The Market tab is a simulated stock exchange played with in-game pineapple bucks
 | R             | Respawn                                    |
 | Escape        | Pause                                      |
 | C             | Chase / cinematic camera                   |
-| M             | Market tracker: off / compact / full       |
-| [ ] = - 0     | Pick a stock, buy, sell or short, close    |
 | P             | Frozen photo mode                          |
 | Double-click  | Center steering                            |
 
@@ -52,7 +48,7 @@ Crashes, water, intact structures, and substantial rubble remain physical. Autom
 
 ## Christmas
 
-Settings → World → Christmas turns the holiday look on (the default), on with Santa's sleigh in place of the jet, or off; the page reloads to apply it. Snow lies on upward-facing ground, roofs, trees and rocks, leaving craters, beaches and roads bare and melting around fires; a nuke melts a wide patch that snows back over after about a minute and a half. Snow falls around the camera, the winter sun stays low, rivers run slow and icy, lakes freeze, ice floes drift offshore, and an aurora shows at night. Coloured lights line every roof's eaves at night and chase during the space-laser light show. The largest town has a lit Christmas tree with carolers, and villages have snowmen; blasts knock them over (the tree's star rolls away) and shatter the ice. Monsters wear Santa hats and scarves and fire candy-red spikes, enraged ones roll on candy-cane tyres, flies wear hats or antlers, Hell's jets turn Krampus black, villagers wear Santa hats and throw snowballs when they celebrate, golden pineapples are wrapped gifts, the toilet portal has a wreath and bow, and the Pineapple God wears a Santa hat beside a giant candy cane. The jet has candy-cane bands, a Santa hat and a glowing Rudolph nose; the truck is wrapped red with a candy-cane drum and a bow, pours eggnog, parachutes under Santa's sack, trails tinsel on launch and kicks up snow. Explosions and the mushroom cloud take Christmas colours unless a bought cosmetic replaces them. It is presentation only: saves, island codes and the simulation are unchanged.
+Settings → World → Christmas turns the holiday look on (the default), on with Santa's sleigh in place of the jet, or off; the page reloads to apply it. Snow lies on upward-facing ground, roofs, trees and rocks, leaving craters, beaches and roads bare and melting around fires; a nuke melts a wide patch that snows back over after about a minute and a half. Snow falls around the camera, the winter sun stays low, rivers run slow and icy, lakes freeze, ice floes drift offshore, and an aurora shows at night. Coloured lights line every roof's eaves at night and chase during the space-laser light show. The largest town has a lit Christmas tree with carolers, and villages have snowmen; blasts knock them over (the tree's star rolls away) and shatter the ice. Monsters wear Santa hats and scarves and fire candy-red spikes, enraged ones roll on candy-cane tyres, flies wear hats or antlers, Hell's jets turn Krampus black, villagers wear Santa hats and throw snowballs when they celebrate, the toilet portal has a wreath and bow, and the Pineapple God wears a Santa hat beside a giant candy cane. The jet has candy-cane bands, a Santa hat and a glowing Rudolph nose; the truck is wrapped red with a candy-cane drum and a bow, pours eggnog, parachutes under Santa's sack, trails tinsel on launch and kicks up snow. Explosions and the mushroom cloud take Christmas colours. It is presentation only: saves, island codes and the simulation are unchanged.
 
 ## Island and progress
 

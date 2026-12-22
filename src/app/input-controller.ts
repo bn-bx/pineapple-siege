@@ -1,4 +1,3 @@
-import { trackerKey } from "./market-hud";
 import { GameAudio } from "../audio";
 import { clamp, TRUCK } from "../config";
 import { pointerSteering } from "../input";
@@ -11,18 +10,6 @@ import type {
   SimulationSnapshot,
   Vec3,
 } from "../types";
-/** Tracker keys act once per press. */
-const TRACKER_KEYS = [
-  "KeyM",
-  "BracketLeft",
-  "BracketRight",
-  "Equal",
-  "Minus",
-  "Digit0",
-  "NumpadAdd",
-  "NumpadSubtract",
-  "Numpad0",
-];
 
 export interface InputControllerContext {
   snapshot?: SimulationSnapshot;
@@ -352,7 +339,7 @@ export function bind(ctx: InputControllerContext): void {
       e.preventDefault();
       return;
     }
-    if (e.repeat && ["KeyP", "KeyC", "KeyH", "KeyV", "KeyG"].includes(e.code))
+    if (e.repeat && ["KeyP", "KeyC", "KeyH", "KeyV"].includes(e.code))
       return;
     if (e.code === "KeyP" && (ctx.session.active || ctx.session.photoMode)) {
       e.preventDefault();
@@ -369,16 +356,6 @@ export function bind(ctx: InputControllerContext): void {
       return;
     }
     if (!ctx.session.active) return;
-    if (
-      !e.ctrlKey &&
-      !e.metaKey &&
-      !e.altKey &&
-      !(e.repeat && TRACKER_KEYS.includes(e.code)) &&
-      trackerKey(e.code)
-    ) {
-      e.preventDefault();
-      return;
-    }
     if (e.code === "KeyC") {
       e.preventDefault();
       ctx.cinematic();
@@ -387,11 +364,6 @@ export function bind(ctx: InputControllerContext): void {
     if (e.code === "KeyV") {
       e.preventDefault();
       ctx.toggleVehicle();
-      return;
-    }
-    if (e.code === "KeyG") {
-      e.preventDefault();
-      ctx.send({ type: "gadget" });
       return;
     }
     if (

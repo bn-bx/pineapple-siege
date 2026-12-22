@@ -4,18 +4,13 @@ import type { IslandBaseline } from "../world/generator.mjs";
 import { drawIslandPreview } from "../world/preview";
 
 /** Menu state and its reference map never alter gameplay or saved preferences. */
-export function bindMenu(
-  plane: () => PlaneState | undefined,
-  onMarket?: () => void,
-) {
+export function bindMenu(plane: () => PlaneState | undefined) {
   const element = (id: string) => document.getElementById(id)!;
   const overlay = element("overlay");
   const entries = [
     { name: "home", tab: "openSettings", panel: "menuSettings" },
     { name: "map", tab: "openMap", panel: "menuMap" },
     { name: "controls", tab: "openControls", panel: "menuControls" },
-    { name: "shop", tab: "openShop", panel: "menuShop" },
-    { name: "market", tab: "openMarket", panel: "menuMarket" },
   ] as const;
   type View = (typeof entries)[number]["name"];
   let current: View = "home";
@@ -97,7 +92,6 @@ export function bindMenu(
     overlay.dataset.view = next;
     overlay.scrollTop = 0;
     if (next === "map") renderMap();
-    if (next === "market") onMarket?.();
     if (focus)
       element(entries.find((entry) => entry.name === next)!.tab).focus();
   }
@@ -121,8 +115,6 @@ export function bindMenu(
     };
   }
   element("backFromControls").onclick = () => show("home");
-  element("backFromShop").onclick = () => show("home");
-  element("backFromMarket").onclick = () => show("home");
   window.addEventListener(
     "keydown",
     (event) => {
@@ -213,10 +205,6 @@ export function bindMenu(
   };
   show("home", false);
   return {
-    /** The landmark chosen on the Map tab, for fast travel. */
-    waypoint() {
-      return navigation.waypoint;
-    },
     update() {
       if (!spawn) return;
       const label = element("navigationStatus"),

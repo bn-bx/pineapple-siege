@@ -1,7 +1,5 @@
 export type TreeSpecies = "pine" | "broadleaf" | "riverside" | "palm";
 import type { CivilianPopulation } from "./civilian-morale";
-import type { EconomyView } from "./economy/earnings";
-import type { Wallet } from "./economy/wallet";
 export type ProjectileWeapon = "cannon" | "nuke";
 export type WeaponId = ProjectileWeapon | "laser" | "gravityBomb";
 export interface GravityBombState {
@@ -470,8 +468,6 @@ export interface FragmentEffect {
   spread: number;
 }
 export interface SimulationSnapshot {
-  /** Pineapple bucks; absent when the simulation runs without a wallet. */
-  economy?: EconomyView;
   statueReaction?: StatueReaction;
   statueRageNoticeRemaining?: number;
   fires?: FirePatch[];
@@ -609,49 +605,7 @@ export type GameCommand =
       debug?: boolean;
       destruction?: DestructionSettings;
       monsterCount?: number;
-      /** The global pineapple-bucks wallet; omitted means weapons are free. */
-      wallet?: Wallet;
     }
-  | { type: "buyUpgrade"; id: import("./economy/pricing").UpgradeId }
-  | {
-      type: "service";
-      id: import("./economy/pricing").ServiceId;
-      /** Fast travel destination (x, z). */
-      to?: [number, number];
-    }
-  | { type: "buyItem"; id: string }
-  | {
-      type: "equip";
-      slot: import("./economy/pricing").ItemSlot;
-      id?: string;
-    }
-  | { type: "gadget" }
-  | { type: "buyGems"; id: import("./economy/pricing").GemBundleId }
-  | { type: "openCrate"; count: number }
-  | { type: "exchangeDust" }
-  | {
-      type: "trade";
-      ticker: import("./economy/stocks").Ticker;
-      side: "buy" | "sell" | "short" | "cover";
-      shares: number;
-    }
-  | { type: "closePositions" }
-  | {
-      type: "setOrders";
-      ticker: import("./economy/stocks").Ticker;
-      stop?: number;
-      take?: number;
-    }
-  | {
-      type: "setAlert";
-      ticker: import("./economy/stocks").Ticker;
-      price?: number;
-    }
-  | { type: "buyTip" }
-  /** Debug builds only: force a crash or add market stress. */
-  | { type: "debugMarket"; stress?: number; phase?: "panic" | "skip" }
-  | { type: "daily"; day: number }
-  | { type: "revive" }
   | { type: "input"; input: InputState }
   | { type: "pause"; paused: boolean }
   | { type: "weapon"; weapon: WeaponId }
@@ -685,18 +639,6 @@ export interface ContactSound {
   action: "fracture" | "impact" | "settle" | "roll";
 }
 export type WorkerMessage =
-  | { type: "earn"; amount: number; label: string; p?: Vec3 }
-  | { type: "wallet"; wallet: Wallet }
-  | { type: "market"; report: import("./economy/earnings").MarketReport }
-  | {
-      type: "marketNotice";
-      text: string;
-      kind: import("./economy/market").NoticeKind;
-    }
-  | { type: "crate"; results: import("./economy/earnings").CrateResult[] }
-  | { type: "daily"; count: number; bucks: number; gems: number }
-  /** Golden pineapple positions and the indices already collected. */
-  | { type: "gold"; points: Vec3[]; collected: number[] }
   | { type: "portalEnter"; plane: PlaneState }
   | { type: "statueRage"; p: Vec3 }
   | { type: "settlementEvent"; p: Vec3; kind: "cheer" | "sad" }
