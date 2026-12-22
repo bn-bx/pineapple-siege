@@ -13,11 +13,11 @@ for (const asset of runtimeFiles) {
   await stat(path.join("dist", asset.source.slice(1)));
   bundledPaths.push(asset.path);
 }
-const bundleNames = (await readdir("dist/assets")).filter((name) =>
+const bundleNames = (await readdir("dist/build")).filter((name) =>
   name.endsWith(".js"),
 );
 const bundles = await Promise.all(
-  bundleNames.map((name) => readFile(path.join("dist/assets", name), "utf8")),
+  bundleNames.map((name) => readFile(path.join("dist/build", name), "utf8")),
 );
 const bundleText = bundles.join("\n");
 for (const url of bundledPaths) {

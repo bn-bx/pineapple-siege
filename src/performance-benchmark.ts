@@ -785,7 +785,7 @@ function frame(now: number) {
           assetStages: { ...view.assetLoadingStages },
           downloads: performance
             .getEntriesByType("resource")
-            .filter((r: any) => r.name.includes("/assets/"))
+            .filter((r: any) => /\/(assets|build)\//.test(r.name))
             .map((r: any) => ({
               name: r.name,
               durationMS: r.duration,

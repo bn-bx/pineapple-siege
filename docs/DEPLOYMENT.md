@@ -21,6 +21,15 @@ A push confirms GitHub receipt. Verify the new release on the production domain 
 
 The menu footer displays `v139`, `v140`, and so on, calculated automatically from the number of commits reachable from the build's `HEAD`. Every new commit advances the version when it is built; pushing to `main` publishes it. No manual bump or Git hook is needed. Vite embeds the number in the menu and writes `/version.json` with the version and full commit ID for deployment verification. Shallow build checkouts fetch their full history before counting; a history-fetch failure stops the build instead of displaying an incorrect version. Local uncommitted edits retain the current commit's version until committed and rebuilt (or the dev server is restarted).
 
+## Missing files and caching
+
+`public/404.html` must stay. Without it, Pages answers a missing file with the game's HTML, status 200 and that path's cache headers. On 2026-12-22 this broke the first coin release (v177): `/assets/worker-m_qyNBM-.js` was cached on the live domain as HTML for up to a year, so the simulation couldn't start, although the same build worked on its own Pages address. The likely cause is a request for the file during the switchover. The site was rolled back to v175.
+
+- With `404.html`, missing files return 404 with `no-store`.
+- Bundles moved from `/assets/` to `/build/` because the old names may still be cached as HTML. Don't move them back.
+- Test a release on its own `https://<deployment>.pineapple-siege-git.pages.dev` address before the live domain.
+- If a live file has the wrong content type, purge the cache in the Cloudflare dashboard (Caching, then Purge Everything) or release under new filenames.
+
 ## Coin server
 
 The coin runs as a separate Worker, `sppc-chain` (`chain/`), reached only through the site. The root `wrangler.toml` binds the site to it and **replaces the Pages project's dashboard settings**. Preview deployments have no binding, so they can't write to the real chain.
@@ -56,7 +65,7 @@ A failed build leaves the last successful production deployment live. Fix the bu
 **Validation.**
 - TypeScript and the production build passed. The full suite ran in three parallel parts: 741 of 742 tests passed. The other, in `tests/pineapple-god.test.ts`, ran past its 30 s limit under that load and passed when run alone. The message for refused new wallets was added during that run; the coin suites (43 tests) and the build then passed again.
 - Headless Chrome covered earning, sending, selling, buying, gifting, postcards, tips, reports, backup and restore, the explorer, chain verification, worn relics, a phone-size menu, the portal, and play with no coin server. The built site also ran under local Cloudflare Pages with the chain bound to it.
-- Nothing has run on Cloudflare itself yet. Reward amounts are not play-tested, and the free-plan capacity is an estimate.
+- Reward amounts are not play-tested, and the free-plan capacity is an estimate.
 
 Previous release: `stock-exchange-2026-11-30` adds the Pineapple Stock Exchange, played with in-game bucks. Eight stocks react to demolition, kills, ammunition, gold and crates. Players can buy, sell and short; set stops, targets and alerts; collect dividends and stake perks; take market contracts; buy insider tips and risk regulator fines; and bankrupt a rival fund. A Market tab holds the full tracker, and a small tracker (M) with optional quick-trade keys shows in flight. Market stress can cause panics, recessions and depressions that change earnings and ammo, gadget and service prices; the Bailout service ends or shortens them. Four trophies unlock cosmetics. Prices tick while paused but not while the game is closed. Position size is limited only by cash.
 

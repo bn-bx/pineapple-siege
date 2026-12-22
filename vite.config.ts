@@ -85,6 +85,9 @@ export default defineConfig({
   base: "./",
   worker: { format: "es" },
   build: {
+    // Not "assets": that folder's v177 names are cached on the live domain as
+    // HTML. See "Missing files and caching" in docs/DEPLOYMENT.md.
+    assetsDir: "build",
     rollupOptions: {
       input: {
         game: "index.html",
