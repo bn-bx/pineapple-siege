@@ -66,13 +66,13 @@ describe("earning", () => {
     expect(one.body.paid).toBe(SPPC(14));
     expect(two.body).toMatchObject({ paid: 0, balance: one.body.balance });
   });
-  it("stops at the daily cap and starts again the next day", async () => {
+  it("has no daily limit on earnings", async () => {
     const s = makeServer(),
       w = await makeWallet();
     const r = await s.play(w, { sites: Array.from({ length: 12 }, (_, i) => castle(i)) });
-    expect(r.capped).toBe(true);
-    expect(r.balance).toBe(R.DAILY_CAP);
-    expect((await s.play(w, { sites: [castle(50)] })).paid).toBe(0);
+    // Login, twelve castles and the first-castle bonus.
+    expect(r.paid).toBe(SPPC(190));
+    expect((await s.play(w, { sites: [castle(50)] })).paid).toBe(SPPC(15));
     s.world.now += 86_400_000;
     expect((await s.play(w, { sites: [castle(51)] })).paid).toBe(SPPC(15));
   });

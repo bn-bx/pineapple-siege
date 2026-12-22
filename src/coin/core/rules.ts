@@ -3,7 +3,6 @@ import { sha256 } from "./encoding";
 /** Amounts are whole pips everywhere; 1 SPPC is 100 pips. */
 export const PIPS = 100;
 export const CAP = 21_000_000 * PIPS;
-export const DAILY_CAP = 100 * PIPS;
 export const DAILY_LOGIN = 5 * PIPS;
 export const FIRST_REWARD = 10 * PIPS;
 export const POSTCARD_FEE = 5 * PIPS;

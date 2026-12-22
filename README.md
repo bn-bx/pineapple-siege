@@ -53,7 +53,7 @@ Crashes, water, intact structures, and substantial rubble remain physical. Autom
 SPPC is the in-game coin. It is earned only by playing and can never be bought with, or turned into, real money. Open **Menu → Coin**.
 
 - **Wallet.** A key made in your browser, with no sign-up. Your name, such as "Quantum Castle 9487", is computed from it. Back it up: clearing browser data without a backup loses the coins.
-- **Earning.** Leveling castles (15 or 6), towns (5), hamlets (3), bridges (1) and other sites (2); shattering the God's eye (10) and angering him (20); monsters (0.2) and flies (0.1), half after 50 a day; a daily login (5); and six firsts (10 each). The limit is 100 a day, and each site pays once per island and realm.
+- **Earning.** Leveling castles (15 or 6), towns (5), hamlets (3), bridges (1) and other sites (2); shattering the God's eye (10) and angering him (20); monsters (0.2) and flies (0.1), half after 50 a day; a daily login (5); and six firsts (10 each). There is no daily limit on earnings, and each site pays once per island and realm.
 - **Supply.** At most 21,000,000 SPPC can exist. Rewards halve when 10.5 million exist, again at 15.75 million, and so on. Burned coins return to the reward pool.
 - **Relics.** Numbered drops with limited supplies. Wear them on the jet, truck or God; gift, sell or forge them. The market burns 5% of each sale.
 - **Postcards.** In photo mode, mint a shot for 5 SPPC, then send it, share its link or collect tips. Three a day.

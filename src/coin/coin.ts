@@ -101,7 +101,6 @@ export class Coin {
     if (result.paid) this.toast("Wages", result.paid);
     if (result.decree) this.toast("Decree fulfilled", result.decree);
     for (const r of result.relics) this.toast(`Relic found: ${relicLabel(r)}`, 0, true);
-    if (result.capped && !result.paid) this.toast("Daily limit reached. More tomorrow.");
   }
   private balance(pips: number) {
     this.host.$("coinStatus").hidden = false;

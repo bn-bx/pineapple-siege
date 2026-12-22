@@ -11,7 +11,7 @@ import {
 } from "./api";
 import { coins, h, person, postcardView, relicCard, txList } from "./dom";
 import { RELICS, relicLabel, relicType, type RelicSlot } from "./core/relics";
-import { DAILY_CAP, MARKET_FEE, PIPS, formatCoins, parseCoins } from "./core/rules";
+import { MARKET_FEE, PIPS, formatCoins, parseCoins } from "./core/rules";
 import { restoreWallet } from "./wallet";
 
 const VIEWS = {
@@ -142,10 +142,7 @@ export class CoinTab {
         h("dl", { className: "coin-figures" },
           h("div", {}, h("dt", {}, "Balance"), h("dd", {}, coins(a.balance))),
           h("div", {}, h("dt", {}, "Earned in total"), h("dd", {}, coins(a.earned))),
-          h("div", {},
-            h("dt", {}, "Today"),
-            h("dd", {}, `${formatCoins(a.today)} of ${formatCoins(DAILY_CAP)}`),
-          ),
+          h("div", {}, h("dt", {}, "Today"), h("dd", {}, coins(a.today))),
           h("div", {},
             h("dt", {}, "Rank"),
             h("dd", {}, a.ranks.lifetime ? `#${a.ranks.lifetime}` : "Unranked"),

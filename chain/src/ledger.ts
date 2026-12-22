@@ -54,7 +54,7 @@ interface Meta {
 interface AccountState {
   registered?: boolean;
   day: number;
-  /** Base pips paid today, before halvings; the daily cap applies to these. */
+  /** Base pips paid today, before halvings. Shown to the player; not a limit. */
   today: number;
   killsToday: number;
   relicsToday: number;
@@ -447,7 +447,6 @@ export class Ledger {
         balance: account.balance,
         relics: [] as { relic: number; type: string; serial: number }[],
         decree: 0,
-        capped: false,
         today: s.today,
       };
       // A retry of a batch whose reply got lost must not pay twice.
@@ -512,9 +511,7 @@ export class Ledger {
 
       const changedIsland = done.sites > 0 || eye || rage;
       const active = changedIsland || kills > 0 || done.hell > 0;
-      const allowed = Math.min(base, Math.max(0, R.DAILY_CAP - s.today));
-      result.capped = allowed < base;
-      s.today += allowed;
+      s.today += base;
       s.batches = [...s.batches, input.batch].slice(-8);
       for (const k of Object.keys(done) as (keyof R.Counters)[]) {
         s.counters[k] += done[k];
@@ -524,7 +521,7 @@ export class Ledger {
         result.paid = this.mint(
           meta,
           account,
-          allowed,
+          base,
           {
             why: "play",
             island: input.island,
