@@ -1993,3 +1993,78 @@ dialog .eyebrow {
     font-size: 13px;
   }
 }
+/* SPPC in flight: the balance and what was just earned. */
+.coin-status {
+  position: fixed;
+  top: 150px;
+  right: 32px;
+  display: flex;
+  justify-content: space-between;
+  width: 148px;
+  padding: 8px 12px;
+  border: 1px solid #f2b70555;
+  border-radius: 8px;
+  background: #13262fbd;
+  color: #eeeedaad;
+  font-size: 11px;
+  pointer-events: none;
+}
+.coin-status strong {
+  color: #f6cf5a;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.coin-status.offline {
+  opacity: 0.55;
+}
+.coin-feed {
+  position: fixed;
+  top: 194px;
+  right: 32px;
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  max-width: min(320px, 60vw);
+  pointer-events: none;
+}
+.coin-toast {
+  display: flex;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 4px;
+  background: #13262fc9;
+  color: #eeeeda;
+  font-size: 12px;
+  animation: coin-toast 0.2s ease-out;
+}
+.coin-toast strong {
+  color: #f6cf5a;
+  white-space: nowrap;
+}
+.coin-toast.big {
+  border: 1px solid #f2b705;
+  font-size: 14px;
+}
+@keyframes coin-toast {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coin-toast {
+    animation: none;
+  }
+}
+@media (max-width: 650px) {
+  .coin-status {
+    top: 136px;
+    right: 16px;
+    width: 134px;
+    padding: 7px 10px;
+  }
+  .coin-feed {
+    top: 176px;
+    right: 16px;
+  }
+}

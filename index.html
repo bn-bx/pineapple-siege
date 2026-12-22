@@ -70,6 +70,15 @@
           >
             <span class="tab-index" aria-hidden="true">03</span>Controls
           </button>
+          <button
+            id="openCoin"
+            role="tab"
+            aria-controls="menuCoin"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            <span class="tab-index" aria-hidden="true">04</span>Coin
+          </button>
         </nav>
         <footer class="menu-footer">
           <p id="status" role="status">Loading world…</p>
@@ -334,6 +343,13 @@
               waypoint. Scroll to zoom; drag to pan.
             </p>
           </section>
+          <section
+            id="menuCoin"
+            class="menu-view"
+            role="tabpanel"
+            aria-labelledby="openCoin"
+            hidden
+          ></section>
       </div>
     </main>
     <div id="flightHUD" hidden>
@@ -396,6 +412,10 @@
           <span>Happiness</span><strong id="happinessValue">65 / 100</strong>
         </div>
       </aside>
+      <aside id="coinStatus" class="coin-status" hidden aria-label="SPPC balance">
+        <span>SPPC</span><strong id="coinBalance">0</strong>
+      </aside>
+      <div id="coinFeed" class="coin-feed" role="status"></div>
       <div class="world-status">
         <span id="region">VALLEY</span
         ><span id="damage">Objects destroyed: 0</span
@@ -458,6 +478,13 @@
           value="0"
       /></label>
       <button id="savePhoto">Save PNG</button
+      ><label class="photo-caption"
+        >Postcard caption<input
+          id="postcardCaption"
+          maxlength="80"
+          autocomplete="off"
+          placeholder="Optional" /></label
+      ><button id="mintPostcard">Mint postcard · 5 SPPC</button
       ><button id="hidePhoto">Hide controls</button
       ><button id="exitPhoto">Exit photo mode</button
       ><span id="photoStatus" role="status"></span>

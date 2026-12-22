@@ -17,6 +17,7 @@ import { SessionState } from "../session-state";
 import { unpackBodies } from "../sim/body-buffer";
 import { compatible, SaveStore } from "../storage";
 import "../style.css";
+import "../coin/coin.css";
 import type {
   GenerationRequest,
   GameCommand,
@@ -29,7 +30,12 @@ import type {
   WorkerMessage,
   WorldData,
 } from "../types";
-import { baselineKey, type IslandBaseline } from "../world/generator.mjs";
+import {
+  baselineKey,
+  parsePlayableIslandCode,
+  seedCode,
+  type IslandBaseline,
+} from "../world/generator.mjs";
 import { IslandPreview } from "../world/preview";
 import { updateHUD } from "./hud";
 import * as input_controller from "./input-controller";
@@ -37,15 +43,36 @@ import * as island_coordinator from "./island-coordinator";
 import * as save_coordinator from "./save-coordinator";
 import * as settings from "./settings";
 import { bindMenu } from "./menu";
+import { Coin } from "../coin/coin";
+import { CoinTab } from "../coin/tab";
 // The old economy is gone: drop every player's saved wallet, island progress
 // and market preferences. Storage can be blocked; then there is nothing to drop.
 for (const key of ["siege-wallet-v1", "siege-market-ui-v1"])
   try {
     localStorage.removeItem(key);
   } catch {}
-const menu = bindMenu(() => snapshot?.plane);
 const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
+const coin = new Coin({
+  $,
+  place: () =>
+    world && {
+      island: seedCode(
+        world.seed,
+        world.generatorVersion,
+        world.generationPreset,
+      ),
+      realm: activeRealm,
+    },
+  wear: (worn) => view?.wear(worn),
+});
+const coinTab = new CoinTab($("menuCoin"), coin, (code) =>
+  void newIsland(parsePlayableIslandCode(code)),
+);
+const menu = bindMenu(
+  () => snapshot?.plane,
+  () => void coinTab.open(),
+);
 const canvas = $<HTMLCanvasElement>("world"),
   enterButton = $<HTMLButtonElement>("enter");
 const debug =
@@ -184,6 +211,7 @@ function clearInput(): void {
 }
 function pause() {
   touchControls.hidden = true;
+  coin.pause();
   session.pause();
   if (view?.rig.mode !== "death") view?.setChase();
   $("deathOverlay").hidden = true;
@@ -224,6 +252,7 @@ async function enter(event?: Event) {
   session.play();
   clearInput();
   send({ type: "pause", paused: false });
+  coin.start();
   $("overlay").hidden = true;
   $("flightHUD").hidden = false;
   $("pauseButton").hidden = false;
@@ -504,7 +533,11 @@ async function handle(message: WorkerMessage) {
     delete received.packedBodies;
   }
   switch (message.type) {
+    case "achievement":
+      coin.record(message);
+      break;
     case "portalEnter":
+      if (activeRealm === "surface") coin.record({ kind: "hell" });
       void switchRealm(
         activeRealm === "surface" ? "hell" : "surface",
         message.plane,
@@ -565,6 +598,7 @@ async function handle(message: WorkerMessage) {
         message.flood,
         message.waterMask,
       );
+      view.wear(coin.worn);
       const warmingView = view;
       await view.prewarm();
       if (warmingView !== view) return;
@@ -805,6 +839,7 @@ function respawn(): void {
   return input_controller.respawn(context);
 }
 window.addEventListener("pagehide", () => {
+  coin.pause();
   saveNow(true);
 });
 window.addEventListener("resize", () => view?.resize());
@@ -1071,6 +1106,9 @@ const context = {
   },
   get toggleVehicle() {
     return toggleVehicle;
+  },
+  get coin() {
+    return coin;
   },
   get pause() {
     return pause;

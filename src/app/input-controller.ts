@@ -2,6 +2,7 @@ import { GameAudio } from "../audio";
 import { clamp, TRUCK } from "../config";
 import { pointerSteering } from "../input";
 import { createPhotoSaveAction } from "../photo-save";
+import { coinMessage, type Coin } from "../coin/coin";
 import { GameRenderer } from "../render/renderer";
 import { SessionState } from "../session-state";
 import type {
@@ -12,6 +13,7 @@ import type {
 } from "../types";
 
 export interface InputControllerContext {
+  coin: Coin;
   snapshot?: SimulationSnapshot;
   touch: {
     keys: Set<string>;
@@ -313,6 +315,26 @@ export function bind(ctx: InputControllerContext): void {
       }
     },
   );
+  const mint = ctx.$<HTMLButtonElement>("mintPostcard"),
+    caption = ctx.$<HTMLInputElement>("postcardCaption");
+  // Typing a caption must not fly the camera or leave photo mode.
+  for (const type of ["keydown", "keyup"] as const)
+    caption.addEventListener(type, (e) => e.stopPropagation());
+  mint.onclick = async () => {
+    mint.disabled = true;
+    ctx.$("photoStatus").textContent = "Minting postcard…";
+    try {
+      ctx.$("photoStatus").textContent = await ctx.coin.mintPostcard(
+        await ctx.view.capture(),
+        caption.value,
+      );
+      caption.value = "";
+    } catch (error) {
+      ctx.$("photoStatus").textContent = coinMessage(error);
+    } finally {
+      mint.disabled = false;
+    }
+  };
   for (const weapon of ["cannon", "nuke", "laser", "gravityBomb"] as const)
     ctx.$("select-" + weapon).onclick = () => {
       if (ctx.session.active) ctx.send({ type: "weapon", weapon });

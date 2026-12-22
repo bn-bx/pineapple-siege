@@ -19,7 +19,9 @@ npm run build
 npm run preview
 ```
 
-The production application in `dist/` needs no backend or external asset service. Open it through a web server rather than directly from Finder.
+The game in `dist/` needs no backend or external asset service; without the coin server it plays normally and keeps SPPC rewards for later. Open it through a web server rather than directly from Finder.
+
+To run the coin server too, start `npm run dev:chain` in a second terminal. The dev server passes `/api` and `/cards` to it, and its data stays in the git-ignored `.wrangler/`.
 
 ## Play
 
@@ -45,6 +47,18 @@ The Gravity Bomb (slot 4) drops a glowing capsule with aircraft momentum. On imp
 All weapons have unlimited ammunition. Cannon shots launch at 420 m/s plus aircraft speed, with a 0.25-second cooldown; nuke cooldown is 10 seconds. The jet reaches 180 m/s at full throttle and 240 m/s with boost. Enemy spikes have bright orange cores and short luminous trails. Rapid fire replaces weapon cooldowns with 0.1 seconds and preserves the laser's charge/beam sequence. Nukes use fixed Valley strength; lasers use fixed 380 m diameter and 500 m excavation depth. Already-launched strikes retain saved parameters. Auto quality starts at Ultra (1440p), waits three seconds after starting or resuming, and lowers graphics only for sustained rendering slowdown. Healthy rendering restores one quality level every five seconds. Worker-only stalls and automatic quality reductions do not dim the global nuke flash; the Reduce effects checkbox still does. Pause and photo mode freeze simulation, cooldowns, effects, and audio. Photo mode supports camera movement, focus, and PNG export.
 
 Crashes, water, intact structures, and substantial rubble remain physical. Automatic respawn, boundary assistance, collapse physics, craters, flooding, rubble collision, and wreckage cleanup remain active. Nukes excavate up to 48 / 80 / 100 m per ground-level Local / Castle / Valley strike at the crater center; repeated blasts stop 500 m below the original terrain. Ground-coupled nukes leave scattered fires for 60 seconds, with three times the original flame size and sprite density. Flames burn foliage after one second and wood after five seconds, damage creatures, and crash aircraft on direct contact. Water extinguishes fires; active fires persist in saves and freeze while paused. Terrain and casualties persist until reset. Destruction uses bounded moving-body and cosmetic pools.
+
+## Sweet Pickled Pineapple Coin
+
+SPPC is the in-game coin. It is earned only by playing and can never be bought with, or turned into, real money. Open **Menu → Coin**.
+
+- **Wallet.** A key made in your browser, with no sign-up. Your name, such as "Quantum Castle 9487", is computed from it. Back it up: clearing browser data without a backup loses the coins.
+- **Earning.** Leveling castles (15 or 6), towns (5), hamlets (3), bridges (1) and other sites (2); shattering the God's eye (10) and angering him (20); monsters (0.2) and flies (0.1), half after 50 a day; a daily login (5); and six firsts (10 each). The limit is 100 a day, and each site pays once per island and realm.
+- **Supply.** At most 21,000,000 SPPC can exist. Rewards halve when 10.5 million exist, again at 15.75 million, and so on. Burned coins return to the reward pool.
+- **Relics.** Numbered drops with limited supplies. Wear them on the jet, truck or God; gift, sell or forge them. The market burns 5% of each sale.
+- **Postcards.** In photo mode, mint a shot for 5 SPPC, then send it, share its link or collect tips. Three a day.
+- **This week.** The God's Weekly Decree pays 50 SPPC and a seal. Everyone shares one Island of the Week with its own scores and gallery.
+- **Explorer.** `/chain.html` shows every block and can verify the whole chain in your browser.
 
 ## Christmas
 

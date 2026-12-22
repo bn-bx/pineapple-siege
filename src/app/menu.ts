@@ -4,13 +4,18 @@ import type { IslandBaseline } from "../world/generator.mjs";
 import { drawIslandPreview } from "../world/preview";
 
 /** Menu state and its reference map never alter gameplay or saved preferences. */
-export function bindMenu(plane: () => PlaneState | undefined) {
+export function bindMenu(
+  plane: () => PlaneState | undefined,
+  /** The Coin page was opened; it loads its contents only then. */
+  openCoin: () => void = () => {},
+) {
   const element = (id: string) => document.getElementById(id)!;
   const overlay = element("overlay");
   const entries = [
     { name: "home", tab: "openSettings", panel: "menuSettings" },
     { name: "map", tab: "openMap", panel: "menuMap" },
     { name: "controls", tab: "openControls", panel: "menuControls" },
+    { name: "coin", tab: "openCoin", panel: "menuCoin" },
   ] as const;
   type View = (typeof entries)[number]["name"];
   let current: View = "home";
@@ -92,6 +97,7 @@ export function bindMenu(plane: () => PlaneState | undefined) {
     overlay.dataset.view = next;
     overlay.scrollTop = 0;
     if (next === "map") renderMap();
+    if (next === "coin") openCoin();
     if (focus)
       element(entries.find((entry) => entry.name === next)!.tab).focus();
   }

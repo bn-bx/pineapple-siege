@@ -6,6 +6,7 @@ import {
   statuePieceCell,
 } from "./statue-fracture";
 import { NuclearFire } from "./nuclear-fire";
+import { Achievements } from "./achievements";
 import { Flies } from "./flies";
 import { lobSpeed, solveLaunch } from "./ballistics";
 import RAPIER from "@dimforge/rapier3d-compat";
@@ -215,6 +216,7 @@ export class Simulation {
   readonly monsterRagdolls: MonsterRagdolls;
   readonly removed = new Set<number>();
   portalGrace = 0;
+  private achievements?: Achievements;
   private portalEntered = false;
   readonly ruins = new Map<number, Ruin>();
   private bodyPoses = new BodyPoseCache();
@@ -615,6 +617,7 @@ export class Simulation {
     if (this.lasers.length) this.updateLasers(0);
     this.physics.step();
     this.respawn();
+    this.achievements = new Achievements(world, this.removed, this.emit);
   }
   private addEntityCollider(e: Entity) {
     const d =
@@ -855,6 +858,8 @@ export class Simulation {
     if (this.statueReaction.enraged) return;
     this.statueReaction.enraged = true;
     this.monsters.enraged = true;
+    // Not set yet while a save is loading, so old damage earns nothing.
+    this.achievements?.enraged();
     this.statueRageNoticeRemaining = 8;
     this.bump();
     const site = this.world.sites.find((s) => s.kind === "pineapple-god");
@@ -869,6 +874,7 @@ export class Simulation {
     this.staticShapes.delete(e.id);
     this.civilians.structureRemoved(e);
     this.changedRemoved.push(e.id);
+    this.achievements?.removed(e, role);
     const c = this.entityColliders.get(e.id);
     if (c) {
       this.entityColliderHandles.delete(c.handle);
@@ -2329,6 +2335,7 @@ export class Simulation {
     laserColumn = false,
   ) {
     for (const f of this.flies.damage(p, radius, amount, laserColumn)) {
+      if (f.defeated) this.achievements?.defeated("fly");
       this.bump();
       this.emit({
         type: "monsterEvent",
@@ -2342,6 +2349,7 @@ export class Simulation {
       ? this.monsters.burn(p, radius, amount)
       : this.monsters.blast(p, radius, amount)) {
       if (m.defeated) {
+        this.achievements?.defeated("monster");
         this.monsterRagdolls.start(m, p);
       }
       this.bump();
@@ -3336,6 +3344,7 @@ export class Simulation {
           )
             continue;
           if (m.defeated) {
+            this.achievements?.defeated("monster");
             this.monsterRagdolls.start(m, m.p);
           }
           this.bump();
@@ -3349,6 +3358,7 @@ export class Simulation {
           (f) => touches(f.p, [21, 12, 21]),
           1,
         )) {
+          if (f.defeated) this.achievements?.defeated("fly");
           this.bump();
           this.emit({
             type: "monsterEvent",
@@ -3867,6 +3877,7 @@ export class Simulation {
         const before = this.monsters.active();
         const m = bodyHit.monster;
         this.monsters.damage(m, m.health);
+        this.achievements?.defeated("monster");
         this.monsterRagdolls.start(m, previousPlanePosition);
         this.bump();
         this.emit({

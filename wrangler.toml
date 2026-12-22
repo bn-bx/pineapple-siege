@@ -1,0 +1,16 @@
+# Cloudflare Pages settings for the site. Deploy `chain/` before this: the
+# binding below needs the sppc-chain Worker to exist.
+name = "pineapple-siege-git"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-01"
+
+[[durable_objects.bindings]]
+name = "CHAIN"
+class_name = "Chain"
+script_name = "sppc-chain"
+
+# Preview deployments have no coin server, so they can't write to the real
+# chain. The game treats that as offline.
+[env.preview]
+[env.preview.durable_objects]
+bindings = []

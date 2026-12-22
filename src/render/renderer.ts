@@ -94,6 +94,8 @@ import { WorldBatches } from "./world-batches";
 import { GodDebris, type GodPiece } from "./god-debris";
 import { christmas } from "../christmas";
 import { ChristmasView } from "./christmas/christmas-view";
+import { WornRelics } from "./worn-relics";
+import type { Worn } from "../coin/worn";
 
 const NUKE_MELT_HOLD = 60,
   NUKE_MELT_REGROW = 40;
@@ -226,6 +228,7 @@ export class GameRenderer {
   private windowGlow?: WindowGlow;
   /** Snow, lights and festive dress, when the Christmas look is on. */
   private christmas?: ChristmasView;
+  private worn: WornRelics;
   /** Nukes melt a wide patch of snow that slowly closes back in. */
   private nukeMelts: { p: number[]; radius: number; born: number }[] = [];
   private snowSprayAt = new THREE.Vector3();
@@ -515,6 +518,7 @@ export class GameRenderer {
       this.scene.add(this.christmas.group);
     }
     applyChristmasTheme(this.truck?.group);
+    this.worn = new WornRelics(world, this.scene, this.jet, this.truck?.cab);
     if (this.truck)
       this.scene.add(
         this.truck.group,
@@ -1889,6 +1893,11 @@ export class GameRenderer {
     this.frame++;
     if (active) this.elapsed += dt;
     this.worldView.foliageTime.value = this.elapsed;
+    this.worn.update(
+      this.elapsed,
+      this.worldView.removed,
+      this.worldView.removedRevision,
+    );
     if (active)
       this.averageMS = this.averageMS * 0.95 + Math.min(dt * 1000, 200) * 0.05;
     const playback = this.timeline.sample(frameTime, active);
@@ -2706,6 +2715,10 @@ export class GameRenderer {
       number,
       number,
     ];
+  }
+  /** Shows relics on the player's vehicles and the God. */
+  wear(worn: Worn) {
+    this.worn.set(worn);
   }
   capture(): Promise<Blob> {
     this.presentation.configure(

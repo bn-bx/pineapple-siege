@@ -4,7 +4,7 @@ Production is [sweetpickledpineapple.com](https://sweetpickledpineapple.com), ho
 
 ## Build and release
 
-Cloudflare uses Node 22, `npm run build`, repository root, and output directory `dist`. The build generates terrain parts, hashes audio, checks TypeScript, builds Vite, and verifies runtime assets. There are no Pages Functions or runtime secrets. `public/_headers` makes hashed assets immutable and HTML/world manifests revalidate.
+Cloudflare uses Node 22, `npm run build`, repository root, and output directory `dist`. The build generates terrain parts, hashes audio, checks TypeScript, builds Vite, and verifies runtime assets. Pages Functions serve only `/api/*` and `/cards/*` (`public/_routes.json`); everything else is static. `public/_headers` makes hashed assets immutable and HTML/world manifests revalidate.
 
 ```sh
 npm ci
@@ -21,6 +21,26 @@ A push confirms GitHub receipt. Verify the new release on the production domain 
 
 The menu footer displays `v139`, `v140`, and so on, calculated automatically from the number of commits reachable from the build's `HEAD`. Every new commit advances the version when it is built; pushing to `main` publishes it. No manual bump or Git hook is needed. Vite embeds the number in the menu and writes `/version.json` with the version and full commit ID for deployment verification. Shallow build checkouts fetch their full history before counting; a history-fetch failure stops the build instead of displaying an incorrect version. Local uncommitted edits retain the current commit's version until committed and rebuilt (or the dev server is restarted).
 
+## Coin server
+
+The coin runs as a separate Worker, `sppc-chain` (`chain/`), reached only through the site. The root `wrangler.toml` binds the site to it and **replaces the Pages project's dashboard settings**. Preview deployments have no binding, so they can't write to the real chain.
+
+First deployment, in this order:
+
+1. `npx wrangler login`, then approve it in the browser.
+2. Compare the live settings with `wrangler.toml`: run `npx wrangler pages download config pineapple-siege-git` in an empty folder, and copy over anything missing.
+3. `npm run deploy:chain`. This must come before the site, or the site's build fails on the missing binding.
+4. `npx wrangler secret put ADMIN_SECRET --config chain/wrangler.toml`, with a long random value.
+5. Push to `main`.
+6. In the Pages project, set Functions to **fail open**, so the game still loads if the daily request limit runs out.
+7. Check `/`, `/world.json`, `/api/stats` and `/chain.html#verify`.
+
+Later changes to `chain/` or `src/coin/core/` need `npm run deploy:chain` as well as a push.
+
+- **Moderation.** Three reports hide a postcard. Review them at `/chain.html#admin` with the admin secret. Cached copies of a removed image can last an hour.
+- **Free plan.** The tightest limit is 100,000 database rows written a day, an estimated 450–500 player-hours. Past a limit the coin is offline until 00:00 UTC, the game keeps working, and nothing is charged.
+- **Rollback.** Rolling back the site leaves the chain intact. Never delete the `sppc-chain` Worker or its Durable Object: that destroys every balance.
+
 ## Saves and recovery
 
 Browser saves are scoped to the site origin. Keep the production domain unchanged to preserve players' IndexedDB progress; Pages preview URLs and localhost use separate storage. Do not include generated world files, `dist`, credentials, or local Cloudflare state in Git.
@@ -29,7 +49,16 @@ A failed build leaves the last successful production deployment live. Fix the bu
 
 ## Current release
 
-`stock-exchange-2026-11-30` adds the Pineapple Stock Exchange, played with in-game bucks. Eight stocks react to demolition, kills, ammunition, gold and crates. Players can buy, sell and short; set stops, targets and alerts; collect dividends and stake perks; take market contracts; buy insider tips and risk regulator fines; and bankrupt a rival fund. A Market tab holds the full tracker, and a small tracker (M) with optional quick-trade keys shows in flight. Market stress can cause panics, recessions and depressions that change earnings and ammo, gadget and service prices; the Bailout service ends or shortens them. Four trophies unlock cosmetics. Prices tick while paused but not while the game is closed. Position size is limited only by cash.
+`sweet-pickled-pineapple-coin-2026-12-22` removes the old browser economy (bucks, gems, shop, crates, gadgets, contracts, golden pineapples and the stock exchange) and adds SPPC: wallets, rewards, sends, rankings, relics with a market and forge, postcards, the Weekly Decree, Island of the Week, badges and a block explorer. Ammunition is free again.
+
+**Compatibility.** The old wallet, its upgrades and market preferences are deleted from each browser on load; this can't be undone. Islands, saves and world generation are unchanged.
+
+**Validation.**
+- TypeScript and the production build passed. The full suite ran in three parallel parts: 741 of 742 tests passed. The other, in `tests/pineapple-god.test.ts`, ran past its 30 s limit under that load and passed when run alone. The message for refused new wallets was added during that run; the coin suites (43 tests) and the build then passed again.
+- Headless Chrome covered earning, sending, selling, buying, gifting, postcards, tips, reports, backup and restore, the explorer, chain verification, worn relics, a phone-size menu, the portal, and play with no coin server. The built site also ran under local Cloudflare Pages with the chain bound to it.
+- Nothing has run on Cloudflare itself yet. Reward amounts are not play-tested, and the free-plan capacity is an estimate.
+
+Previous release: `stock-exchange-2026-11-30` adds the Pineapple Stock Exchange, played with in-game bucks. Eight stocks react to demolition, kills, ammunition, gold and crates. Players can buy, sell and short; set stops, targets and alerts; collect dividends and stake perks; take market contracts; buy insider tips and risk regulator fines; and bankrupt a rival fund. A Market tab holds the full tracker, and a small tracker (M) with optional quick-trade keys shows in flight. Market stress can cause panics, recessions and depressions that change earnings and ammo, gadget and service prices; the Bailout service ends or shortens them. Four trophies unlock cosmetics. Prices tick while paused but not while the game is closed. Position size is limited only by cash.
 
 **Compatibility.** Wallets gain an optional `market` field; older wallets get defaults. Rolling back discards market positions. World generation, island saves and the wallet version are unchanged.
 

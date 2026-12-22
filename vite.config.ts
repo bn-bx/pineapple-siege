@@ -86,10 +86,21 @@ export default defineConfig({
   worker: { format: "es" },
   build: {
     rollupOptions: {
-      input: { game: "index.html", performance: "performance.html" },
+      input: {
+        game: "index.html",
+        chain: "chain.html",
+        performance: "performance.html",
+      },
     },
     target: "es2022",
     chunkSizeWarningLimit: 1500,
   },
-  server: { host: "127.0.0.1" },
+  // `npm run dev:chain` runs the coin server; without it the coin is offline.
+  server: {
+    host: "127.0.0.1",
+    proxy: {
+      "/api": "http://127.0.0.1:8787",
+      "/cards": "http://127.0.0.1:8787",
+    },
+  },
 });

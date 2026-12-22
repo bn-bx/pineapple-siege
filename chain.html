@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='27'%3E🍍%3C/text%3E%3C/svg%3E"
+    />
+    <meta name="theme-color" content="#0d1b20" />
+    <title>SPPC Explorer · Pineapple Siege</title>
+  </head>
+  <body>
+    <header class="chain-header">
+      <a class="chain-brand" href="/chain.html">SPPC Explorer</a>
+      <nav aria-label="Explorer">
+        <a href="#blocks">Blocks</a>
+        <a href="#ranks">Rankings</a>
+        <a href="#relics">Relics</a>
+        <a href="#gallery">Postcards</a>
+        <a href="#verify">Verify</a>
+        <a href="/">Play the game</a>
+      </nav>
+      <form id="search" role="search">
+        <label class="sr-only" for="query">Search the chain</label>
+        <input
+          id="query"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Address, block, or transaction hash"
+        />
+        <button type="submit">Search</button>
+      </form>
+    </header>
+    <main id="page" aria-live="polite"></main>
+    <footer>
+      Sweet Pickled Pineapple Coin is game money. It can't be bought, sold or
+      cashed out for real money.
+    </footer>
+    <script type="module" src="/src/chain/explorer.ts"></script>
+  </body>
+</html>

@@ -204,6 +204,8 @@ function fenderArch(inner: number, outer: number, width: number) {
 
 export interface ConcreteTruck {
   group: THREE.Group;
+  /** The cab, which moves on its springs; ornaments go here. */
+  cab: THREE.Object3D;
   /**
    * Signed ground speed (m/s), steering (-1..1), frame time, and the sim's
    * body heave (m) and sideways slide (m/s).
@@ -784,6 +786,7 @@ export function makeConcreteTruck(): ConcreteTruck {
     bob = 0;
   return {
     group,
+    cab: sprung,
     update(speed, steer, dt, body) {
       if (dt <= 0) return;
       spin = (spin + (speed / TRUCK_TYRE_RADIUS) * dt) % (Math.PI * 2);

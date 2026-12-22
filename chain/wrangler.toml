@@ -1,0 +1,18 @@
+# The coin's server: one SQLite Durable Object holding the whole chain.
+# The site reaches it through its own binding, so it has no public address.
+name = "sppc-chain"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+
+[[durable_objects.bindings]]
+name = "CHAIN"
+class_name = "Chain"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Chain"]
+
+[observability]
+enabled = true

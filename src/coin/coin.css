@@ -1,0 +1,350 @@
+/* SPPC: shared by the menu's Coin page and the block explorer. */
+.coin-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.coin-lede,
+.coin-hint,
+.coin-empty {
+  max-width: 68ch;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--menu-muted);
+}
+.coin-link,
+.coin-person,
+.coin-list a {
+  color: inherit;
+  text-decoration: none;
+}
+.coin-link {
+  color: var(--rind);
+  font-size: 14px;
+}
+.coin-link:hover,
+.coin-person:hover,
+.coin-list a:hover {
+  text-decoration: underline;
+}
+.coin-address {
+  font-family: var(--mono);
+  color: var(--menu-faint);
+}
+.coin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 18px 0 0;
+  border-bottom: 1px solid var(--menu-line);
+}
+.coin-tabs button,
+#overlay .coin-tabs button {
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--menu-muted);
+  font-size: 14px;
+}
+.coin-tabs button:hover {
+  color: var(--menu-ink);
+}
+.coin-tabs [aria-pressed="true"],
+#overlay .coin-tabs [aria-pressed="true"] {
+  border-color: var(--rind);
+  color: var(--menu-ink);
+}
+.coin-notice {
+  min-height: 20px;
+  margin: 12px 0;
+  font-size: 14px;
+  color: var(--rind);
+}
+.coin-notice.bad {
+  color: #ff9a7a;
+}
+.coin-body {
+  display: grid;
+  gap: 32px;
+}
+.coin-body > *,
+.coin-body section > * {
+  min-width: 0;
+}
+.coin-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  padding: 22px;
+  border: 1px solid var(--menu-line);
+  border-radius: 8px;
+  background: var(--menu-field);
+}
+.coin-name {
+  display: block;
+  font-family: var(--display);
+  font-size: 28px;
+  line-height: 1.1;
+}
+.coin-full-address {
+  display: block;
+  margin: 12px 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--menu-muted);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.coin-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.coin-badges:not(:empty) {
+  margin-top: 10px;
+}
+.coin-badges span {
+  padding: 3px 9px;
+  border: 1px solid #f2b70566;
+  border-radius: 99px;
+  color: var(--rind);
+  font-size: 12px;
+}
+.coin-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 16px;
+  margin: 0;
+  align-content: start;
+}
+.coin-figures dt {
+  font-size: 12px;
+  color: var(--menu-muted);
+}
+.coin-figures dd {
+  margin: 4px 0 0;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+.coin-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 12px;
+}
+.coin-form label {
+  flex: 1 1 240px;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--menu-muted);
+}
+.coin-form label.narrow {
+  flex: 0 1 110px;
+}
+.coin-form input,
+#overlay .coin-form input {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #ffffff2b;
+  border-radius: 4px;
+  background: var(--menu-field);
+  color: var(--menu-ink);
+}
+.coin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.coin-actions [aria-pressed="true"],
+#overlay .coin-actions [aria-pressed="true"] {
+  border-color: var(--rind);
+  color: var(--rind);
+}
+.coin-body details {
+  margin-top: 14px;
+  font-size: 14px;
+}
+.coin-body summary {
+  cursor: pointer;
+  color: var(--menu-muted);
+}
+.coin-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.coin-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--menu-line);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.coin-list li > :last-child {
+  flex-shrink: 0;
+}
+.coin-list small {
+  color: var(--menu-muted);
+  font-size: 12px;
+}
+.coin-list li > span > small {
+  display: block;
+  margin-top: 3px;
+}
+.coin-ranks {
+  counter-reset: rank;
+}
+.coin-ranks li::before {
+  counter-increment: rank;
+  content: counter(rank);
+  flex: 0 0 26px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--menu-faint);
+}
+.coin-ranks li > :nth-child(1) {
+  flex: 1;
+}
+.coin-ranks .me {
+  color: var(--rind);
+}
+.coin-ranks strong {
+  font-variant-numeric: tabular-nums;
+}
+.relic-grid,
+.postcard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+.postcard-grid {
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+}
+.relic {
+  --rarity: #8ea3a6;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid var(--menu-line);
+  border-top: 3px solid var(--rarity);
+  border-radius: 6px;
+  background: var(--menu-field);
+}
+.relic svg {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 4px;
+}
+.relic strong {
+  font-size: 15px;
+}
+.relic small,
+.postcard small {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--menu-muted);
+}
+.relic .coin-actions,
+.postcard .coin-actions {
+  margin-top: auto;
+  padding-top: 8px;
+}
+.relic-rare {
+  --rarity: #4aa3e0;
+}
+.relic-epic {
+  --rarity: #b478f0;
+}
+.relic-legendary {
+  --rarity: var(--rind);
+}
+.relic button,
+.postcard button,
+#overlay .relic button,
+#overlay .postcard button {
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid #ffffff2b;
+  border-radius: 4px;
+  background: #ffffff0a;
+  color: var(--menu-ink);
+  font-size: 13px;
+}
+.relic button:hover:not(:disabled),
+.postcard button:hover:not(:disabled) {
+  border-color: var(--rind);
+}
+.relic button:disabled {
+  cursor: default;
+}
+.relic-price {
+  color: var(--rind);
+  font-variant-numeric: tabular-nums;
+}
+.postcard {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 10px 14px;
+  border-radius: 4px;
+  background: #f4eedb;
+  color: #23302f;
+}
+.postcard img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #d8d0b8;
+}
+.postcard-caption {
+  margin: 10px 0 4px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.postcard small,
+.postcard .coin-address {
+  color: #5a6663;
+}
+.postcard button,
+#overlay .postcard button {
+  border-color: #23302f55;
+  background: none;
+  color: #23302f;
+}
+.decree {
+  padding: 22px;
+  border: 1px solid #c8303f88;
+  border-radius: 8px;
+  background: #3a101833;
+}
+.decree-text {
+  margin: 14px 0;
+  font-family: var(--display);
+  font-size: 26px;
+  line-height: 1.15;
+}
+.decree progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--rind);
+}
+@media (max-width: 760px) {
+  .coin-card {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+}

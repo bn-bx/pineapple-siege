@@ -638,7 +638,17 @@ export interface ContactSound {
   energy: number;
   action: "fracture" | "impact" | "settle" | "roll";
 }
+/** Something a player did that can earn SPPC; see src/sim/achievements.ts. */
+export type AchievementMessage =
+  | { type: "achievement"; kind: "eye" | "rage" | "monster" | "fly" }
+  | {
+      type: "achievement";
+      kind: "site";
+      site: number;
+      siteKind: import("./coin/core/rules").SiteKind;
+    };
 export type WorkerMessage =
+  | AchievementMessage
   | { type: "portalEnter"; plane: PlaneState }
   | { type: "statueRage"; p: Vec3 }
   | { type: "settlementEvent"; p: Vec3; kind: "cheer" | "sad" }
