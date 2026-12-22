@@ -43,6 +43,12 @@ export const FULL_PAY_KILLS = 50;
 /** Site indices beyond this are not real. */
 export const MAX_SITE_INDEX = 1000;
 
+/**
+ * Most a wallet is paid for in a clock hour, however many sessions it opens.
+ * Far above real play (an island has about 56 sites); it bounds faked claims.
+ */
+export const HOURLY = { sites: 300, eyes: 30, rages: 30, kills: 5400 };
+
 /** How much a session can plausibly have done after `seconds` of play. */
 export const siteBudget = (seconds: number) =>
   Math.floor(25 + (seconds / 60) * 12);
@@ -78,6 +84,7 @@ export function halvings(circulating: number): number {
 export const halvingAt = (n: number) => CAP - CAP / 2 ** n;
 
 export const dayOf = (ms: number) => Math.floor(ms / 86_400_000);
+export const hourOf = (ms: number) => Math.floor(ms / 3_600_000);
 /** Weeks start on Monday, 00:00 UTC. */
 export const weekOf = (ms: number) => Math.floor((dayOf(ms) + 3) / 7);
 export const weekStart = (week: number) => (week * 7 - 3) * 86_400_000;

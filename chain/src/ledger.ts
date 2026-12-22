@@ -60,6 +60,8 @@ interface AccountState {
   relicsToday: number;
   postcardsToday: number;
   loginDay: number;
+  /** Paid so far this clock hour, against `HOURLY`. */
+  hourly?: { hour: number } & Record<keyof typeof R.HOURLY, number>;
   toothCarry: number;
   firsts: string[];
   week: number;
@@ -454,7 +456,11 @@ export class Ledger {
       if (!s.session || s.session.id !== input.session)
         return refuse("session", "This session has ended.");
       const session = s.session,
-        seconds = (this.now() - session.at) / 1000;
+        seconds = (this.now() - session.at) / 1000,
+        hour = R.hourOf(this.now());
+      if (s.hourly?.hour !== hour)
+        s.hourly = { hour, sites: 0, eyes: 0, rages: 0, kills: 0 };
+      const hourly = s.hourly;
 
       const key = `${input.island}:${input.realm}`;
       const stored = this.sql.all<{ state: string }>(
@@ -470,21 +476,38 @@ export class Ledger {
       let base = 0,
         bridges = 0;
       for (const [site, kind] of input.sites) {
-        if (claimed.has(site) || session.sites >= R.siteBudget(seconds))
+        if (
+          claimed.has(site) ||
+          session.sites >= R.siteBudget(seconds) ||
+          hourly.sites >= R.HOURLY.sites
+        )
           continue;
         claimed.add(site);
         session.sites++;
+        hourly.sites++;
         done.sites++;
         if (kind === "castle" || kind === "small-castle") done.castles++;
         if (kind === "town") done.towns++;
         if (kind === "bridge") bridges++;
         base += R.SITE_REWARD[kind];
       }
-      const eye = input.eye && !island.eye,
-        rage = input.rage && !island.rage;
-      if (eye) base += R.EYE_REWARD;
-      if (rage) base += R.RAGE_REWARD;
-      const room = Math.max(0, R.killBudget(seconds) - session.kills);
+      const eye = input.eye && !island.eye && hourly.eyes < R.HOURLY.eyes,
+        rage = input.rage && !island.rage && hourly.rages < R.HOURLY.rages;
+      if (eye) {
+        base += R.EYE_REWARD;
+        hourly.eyes++;
+      }
+      if (rage) {
+        base += R.RAGE_REWARD;
+        hourly.rages++;
+      }
+      const room = Math.max(
+        0,
+        Math.min(
+          R.killBudget(seconds) - session.kills,
+          R.HOURLY.kills - hourly.kills,
+        ),
+      );
       done.monsters = Math.min(input.monsters, room);
       done.flies = Math.min(input.flies, room - done.monsters);
       done.hell = Math.min(input.hell, 3);
@@ -493,6 +516,7 @@ export class Ledger {
       base += R.killReward(done.monsters, done.flies, s.killsToday);
       s.killsToday += kills;
       session.kills += kills;
+      hourly.kills += kills;
       const score = base;
 
       const firsts: string[] = [];

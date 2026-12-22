@@ -42,7 +42,7 @@ SPPC is a tamper-evident ledger run by one server. Hashes, links and player sign
 - **`src/sim/achievements.ts`** reports leveled sites, the God and kills from the simulation. It knows nothing about coins and ignores damage already in a save. `src/coin/rewards.ts` batches them about every three minutes, and on pause, and keeps them in `localStorage` until confirmed.
 - **`src/coin/coin.ts`** joins these to the game; `tab.ts` is the menu page, `src/chain/explorer.ts` the explorer and `src/render/worn-relics.ts` the worn relics.
 
-The simulation runs in the player's browser, so a modified client can invent achievements. The server limits what that is worth (one payment per site, plausible rates, new wallets per connection) instead of trying to prevent it. Postcard captions and images stay off the chain, which holds only their hashes, so they can be removed.
+The simulation runs in the player's browser, so a modified client can invent achievements. The server limits what that is worth (one payment per site, plausible rates, hourly limits per wallet, new wallets per connection) instead of trying to prevent it. Postcard captions and images stay off the chain, which holds only their hashes, so they can be removed.
 
 ## Compatibility and builds
 

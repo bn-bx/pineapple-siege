@@ -84,6 +84,28 @@ describe("earning", () => {
     expect(c.monsters).toBe(R.killBudget(0));
     expect(c.sites).toBe(R.siteBudget(0));
   });
+  it("limits each wallet by the hour, even across sessions and islands", async () => {
+    const s = makeServer(),
+      w = await makeWallet(),
+      other = await makeWallet();
+    const cheat = (i: number, wallet = w) =>
+      s.play(wallet, {
+        island: `PS8-${i.toString(16).toUpperCase().padStart(8, "0")}`,
+        sites: Array.from({ length: 25 }, (_, n) => castle(n)),
+        eye: true,
+        rage: true,
+        monsters: 200,
+      });
+    for (let i = 0; i < 40; i++) await cheat(i);
+    const c = s.ledger.stats().totals;
+    expect(c).toMatchObject({ sites: R.HOURLY.sites, rages: R.HOURLY.rages, monsters: R.HOURLY.kills });
+    expect((await cheat(41)).paid).toBe(0);
+    expect((await cheat(41, other)).paid).toBeGreaterThan(0);
+    // What was over the limit is not marked as claimed, so it can pay later.
+    s.world.now += 3_600_000;
+    const next = await cheat(41);
+    expect(next.paid).toBe(SPPC(25 * 15 + 10 + 20 + 20));
+  });
   it("refuses ended sessions, bad signatures and old requests", async () => {
     const s = makeServer(),
       w = await makeWallet(),
